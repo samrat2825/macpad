@@ -27,7 +27,7 @@ The pictures are rendered from the app's own views by `scripts/mockups.sh`.
 
 **Settings…** in the menu bar opens four tabs:
 
-- **Pad**: the hold key, placement (left, centre, right), size and opacity. Double-tap the hold key to lock the pad on; double-tap again to release. A locked pad lets clicks through.
+- **Pad**: the hold key, placement (left, centre, right), size and opacity. Double-tap the hold key or press **⌃⌥L** to lock the pad on; again to release. A locked pad lets clicks through.
 - **Buttons**: the top row, up to 8 buttons from a palette: media keys, Draw, Undo, Redo, Copy, Paste, Select All, Screenshot, Spotlight, New Tab, Close Tab, Lock Screen, Mission Control, any snippet, any running app. **Add app…** gives an app its own layout, which takes over when that app is in front.
 - **Gestures**: the shapes the middle pad recognizes. Teach a new one by drawing it three times.
 - **Snippets**: text a button types for you.
@@ -36,7 +36,7 @@ Settings are saved in `~/Library/Application Support/MacPad/config.json`.
 
 ## Draw on your screen
 
-Tap **Draw** on the pad, or pick **Draw on Screen** from the menu bar. A red pen takes over the trackpad: press and drag to draw anywhere on screen, for pointing things out while sharing your screen in a call. Moving without pressing still moves the pointer. **⌫** clears, **esc** stops. Share your whole screen, not a single window, so the drawing is captured.
+Tap **Draw** on the pad, press **⌃⌥D**, or pick **Draw on Screen** from the menu bar. A red pen takes over the trackpad: press and drag to draw anywhere on screen, for pointing things out while sharing your screen in a call. Moving without pressing still moves the pointer. **⌫** clears, **esc** stops. Share your whole screen, not a single window, so the drawing is captured.
 
 ## Install
 

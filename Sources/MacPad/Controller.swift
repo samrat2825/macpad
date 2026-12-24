@@ -72,7 +72,18 @@ final class Controller {
             return Unmanaged.passUnretained(event)
         }
         if drawing, let r = handleDrawing(type, event) { return r }
-        if type == .keyDown { return Unmanaged.passUnretained(event) }
+        if type == .keyDown {
+            // Global shortcuts: ⌃⌥D draw on screen, ⌃⌥L lock the pad.
+            let mods: CGEventFlags = [.maskControl, .maskAlternate]
+            if event.flags.intersection([.maskControl, .maskAlternate, .maskCommand, .maskShift]) == mods {
+                switch event.getIntegerValueField(.keyboardEventKeycode) {
+                case 2: setDrawing(!drawing); return nil
+                case 37: setLocked(!locked); return nil
+                default: break
+                }
+            }
+            return Unmanaged.passUnretained(event)
+        }
         // Only while the key is physically held: a locked pad lets clicks and scrolls through.
         return keyHeld && fingersDown ? nil : Unmanaged.passUnretained(event)
     }

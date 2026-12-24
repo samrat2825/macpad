@@ -16,10 +16,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.onStatus = { status.title = $0 }
         menu.addItem(withTitle: "Open System Settings…", action: #selector(openSystemSettings), keyEquivalent: "")
         menu.addItem(.separator())
+        // The shortcuts shown here are handled globally by the Controller's event tap, not by this menu.
         let draw = menu.addItem(withTitle: "Draw on Screen", action: #selector(toggleDraw), keyEquivalent: "d")
+        draw.keyEquivalentModifierMask = [.control, .option]
         controller.onDrawing = { draw.state = $0 ? .on : .off }
-        menu.addItem(withTitle: "Lock Pad On", action: #selector(toggleLock), keyEquivalent: "l")
-        menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
+        let lock = menu.addItem(withTitle: "Lock Pad On", action: #selector(toggleLock), keyEquivalent: "l")
+        lock.keyEquivalentModifierMask = [.control, .option]
+        menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: "")
         menu.addItem(.separator())
         let login = menu.addItem(withTitle: "Launch at Login", action: #selector(toggleLogin(_:)), keyEquivalent: "")
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
