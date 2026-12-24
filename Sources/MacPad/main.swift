@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let draw = menu.addItem(withTitle: "Draw on Screen", action: #selector(toggleDraw), keyEquivalent: "d")
         draw.keyEquivalentModifierMask = [.control, .option]
         controller.onDrawing = { draw.state = $0 ? .on : .off }
+        menu.addItem(withTitle: "Presenter Notes", action: #selector(toggleNotes), keyEquivalent: "")
         let lock = menu.addItem(withTitle: "Lock Pad On", action: #selector(toggleLock), keyEquivalent: "l")
         lock.keyEquivalentModifierMask = [.control, .option]
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: "")
@@ -32,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func toggleDraw() { controller.setDrawing(!controller.drawing) }
+    @objc private func toggleNotes() { Actions.perform(.presenterNotes) }
     @objc private func toggleLock() { controller.setLocked(!controller.locked) }
 
     @objc private func openSettings() {
