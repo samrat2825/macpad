@@ -6,8 +6,8 @@ While the key is held (Right ⌘ by default; pick another under **Hold Key** in 
 
 - **Left edge**: brightness slider. Slide a finger up or down.
 - **Right edge**: volume slider.
-- **Top row**: up to 8 buttons you choose. Previous, Play / Pause, Next and Draw to start with.
-- **Middle**: a draw pad. Draw a shape with one finger and it runs an action. A Z sends Undo to start with; teach your own shapes in Settings.
+- **Top row**: up to 8 buttons you choose, 4 to a page (swipe the row with two fingers). Previous, Play / Pause, Next and Draw to start with.
+- **Middle**: a draw pad. Draw a shape with one finger and it runs an action. A Z sends Undo and an S opens the Shut Down dialog to start with; teach your own shapes in Settings.
 
 Free, open source (MIT), no account, no tracking. Inspired by [ZincWolf Trackpad](https://zincwolf.app/).
 
@@ -28,7 +28,7 @@ The pictures are rendered from the app's own views by `scripts/mockups.sh`.
 **Settings…** in the menu bar opens four tabs:
 
 - **Pad**: the hold key, placement (left, centre, right), size and opacity. Double-tap the hold key or press **⌃⌥L** to lock the pad on; again to release. A locked pad lets clicks through.
-- **Buttons**: the top row, up to 8 buttons from a palette: media keys, Draw, Undo, Redo, Copy, Paste, Select All, Screenshot, Spotlight, New Tab, Close Tab, Lock Screen, Mission Control, any snippet, any running app. **Add app…** gives an app its own layout, which takes over when that app is in front.
+- **Buttons**: the top row, up to 8 buttons from a palette: media keys, Draw, Undo, Redo, Copy, Paste, Select All, Screenshot, Spotlight, New Tab, Close Tab, Lock Screen, Mission Control, any snippet, any running app. **Add folder…** adds a button that opens a folder. An app or folder appears once per layout. **Save** or **Discard** your changes. The default layout is fixed: **New layout** makes your own, with a name, for all apps or one app.
 - **Gestures**: the shapes the middle pad recognizes. Teach a new one by drawing it three times.
 - **Snippets**: text a button types for you.
 

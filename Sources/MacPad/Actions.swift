@@ -14,6 +14,9 @@ enum Actions {
         case .lockScreen: key(12, [.maskCommand, .maskControl])      // ⌃⌘Q
         case .missionControl: NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Mission Control.app"))
         case .snippet(let id): if let s = Store.shared.config.snippets.first(where: { $0.id == id }) { type(s.text) }
+        // The system dialog, not an immediate shutdown: a stray stroke must not lose work.
+        case .shutDown: NSAppleScript(source: "tell application \"loginwindow\" to «event aevtrsdn»")?.executeAndReturnError(nil)
+        case .openFolder(let p): NSWorkspace.shared.open(URL(fileURLWithPath: p))
         case .openApp(let b): if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: b) { NSWorkspace.shared.openApplication(at: url, configuration: .init()) }
         }
     }

@@ -17,10 +17,15 @@ struct Zone {
 enum Layout {
     static let edge = 0.15   // width of the side sliders
     static let top = 0.22    // height of the button row
+    static let perPage = 4   // buttons on screen at once; the rest are a two-finger swipe away
+
+    static func pages(_ count: Int) -> Int { max(1, (count + perPage - 1) / perPage) }
 
     /// Same four parts as ZincWolf Trackpad: sliders on the edges, the layout's buttons along the top, a draw pad in the middle.
-    static func zones(buttons: [ActionSpec]) -> [Zone] {
-        let n = max(buttons.count, 1)
+    static func zones(buttons all: [ActionSpec], page: Int = 0) -> [Zone] {
+        let buttons = Array(all.dropFirst(page * perPage).prefix(perPage))
+        // Later pages keep the slot width of a full page.
+        let n = all.count > perPage ? perPage : max(all.count, 1)
         let w = (1 - 2 * edge) / Double(n)
         return [
             Zone(title: "Brightness", symbol: "sun.max.fill", kind: .slider(.brightness), rect: CGRect(x: 0, y: 0, width: edge, height: 1 - top)),

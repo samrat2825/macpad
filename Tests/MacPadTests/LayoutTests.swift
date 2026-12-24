@@ -18,7 +18,20 @@ final class LayoutTests: XCTestCase {
         let one = Layout.zones(buttons: [.copy])
         XCTAssertEqual(one[Layout.zone(in: one, at: CGPoint(x: 0.5, y: 0.9))].title, "Copy")
         let eight = Layout.zones(buttons: Array(repeating: .copy, count: 8))
-        XCTAssertEqual(eight.count, 2 + 8 + 1)
+        XCTAssertEqual(eight.count, 2 + 4 + 1)   // 4 to a page
+    }
+
+    func testPages() {
+        let six: [ActionSpec] = [.copy, .paste, .undo, .redo, .next, .previous]
+        XCTAssertEqual(Layout.pages(six.count), 2)
+        XCTAssertEqual(Layout.zones(buttons: six, page: 1).count, 2 + 2 + 1)
+    }
+
+    func testDefaultIsReset() {
+        var layouts = [PadLayout()]
+        layouts[0].buttons = [PadButton(.copy)]
+        layouts.resetDefault()
+        XCTAssertEqual(layouts[0].buttons.map(\.action), [.previous, .playPause, .next, .screenDraw])
     }
 
     func testSliderValue() {

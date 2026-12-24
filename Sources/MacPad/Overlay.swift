@@ -8,6 +8,10 @@ import SwiftUI
     var stroke: [CGPoint] = []
     var message: String?
     var locked = false
+    var page = 0
+    var pages = 1
+    /// While teaching a gesture: strokes drawn so far, nil otherwise.
+    var recording: [[CGPoint]]?
 }
 
 struct PadView: View {
@@ -30,6 +34,12 @@ struct PadView: View {
                 if let m = state.message {
                     Text(m).font(.title2.bold()).foregroundStyle(.white)
                         .position(x: g.size.width / 2, y: (1 - (1 - Layout.top) / 2) * g.size.height)
+                }
+                if state.pages > 1 {
+                    HStack(spacing: 5) {
+                        ForEach(0..<state.pages, id: \.self) { Circle().fill(.white.opacity($0 == state.page ? 1 : 0.35)).frame(width: 6, height: 6) }
+                    }
+                    .position(x: g.size.width / 2, y: Layout.top * g.size.height + 2)
                 }
                 if state.locked {
                     Image(systemName: "lock.fill").font(.caption).foregroundStyle(.white.opacity(0.7))

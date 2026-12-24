@@ -25,9 +25,11 @@ final class Controller {
     private var stroke: [CGPoint] = []       // finger path in the middle pad
     private var showTimer: Timer?
     private var zones: [Zone] = []
+    private var lastApp: String?             // last app in front, MacPad itself aside
+    private var zonesStale = false           // layout changed while a finger was down
 
-    /// While teaching a gesture: strokes drawn so far. The settings window reads these.
-    var recording: [[CGPoint]]? { didSet { state.message = recording.map { "Draw it \($0.count + 1)/3" } } }
+    private var swipeFrom: Double?           // two fingers on the button row: where they started
+    private var swiped = false               // one page per swipe
 
     private var padActive: Bool { keyHeld || locked }
 
@@ -35,6 +37,9 @@ final class Controller {
         state.levels = [.brightness: Actions.level(.brightness), .volume: Actions.level(.volume)]
         Multitouch.onFrame = { [weak self] in self?.frame($0) }
         Multitouch.start()
+        // A locked pad stays up, so it has to follow app switches and Settings edits itself.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in self?.refreshZones() }
+        Store.shared.onChange = { [weak self] in self?.refreshZones() }
         AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary)
         installTap()
     }
@@ -85,7 +90,8 @@ final class Controller {
             return Unmanaged.passUnretained(event)
         }
         // Only while the key is physically held: a locked pad lets clicks and scrolls through.
-        return keyHeld && fingersDown ? nil : Unmanaged.passUnretained(event)
+        // A page swipe must not scroll the app underneath either.
+        return (keyHeld && fingersDown) || (swipeFrom != nil && type == .scrollWheel) ? nil : Unmanaged.passUnretained(event)
     }
 
     private func setHeld(_ held: Bool) {
@@ -96,9 +102,7 @@ final class Controller {
             if Date().timeIntervalSince(lastKeyDown) < 0.4 { setLocked(!locked) }
             lastKeyDown = Date()
             if locked { return }
-            let app = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-            zones = Layout.zones(buttons: Store.shared.config.layout(for: app).buttons.map(\.action))
-            state.zones = zones
+            refreshZones()
             // Delay so shortcuts using the key do not flash the pad.
             showTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: false) { [weak self] _ in self?.overlay.show() }
         } else if !locked {
@@ -109,17 +113,59 @@ final class Controller {
     func setLocked(_ on: Bool) {
         locked = on
         state.locked = on
-        if on { if zones.isEmpty { zones = Layout.zones(buttons: Store.shared.config.defaultLayout.buttons.map(\.action)); state.zones = zones }; overlay.show() }
+        if on { refreshZones(); overlay.show() }
         else if !keyHeld { hidePad() }
+    }
+
+    /// Builds the pad for the app in front. While Settings is in front: the layout being edited, unsaved changes included.
+    private func refreshZones() {
+        if let app = NSWorkspace.shared.frontmostApplication, app != .current { lastApp = app.bundleIdentifier }
+        // Fingers point at zones by index: swap the zones only once they are all lifted.
+        zonesStale = !active.isEmpty
+        if zonesStale { return }
+        let store = Store.shared
+        let preview = NSApp.isActive ? (store.draft ?? store.config.layouts).first { $0.id == store.editing } : nil
+        let buttons = (preview ?? store.config.layout(for: lastApp)).buttons.map(\.action)
+        state.pages = Layout.pages(buttons.count)
+        state.page = min(max(state.page, 0), state.pages - 1)
+        zones = Layout.zones(buttons: buttons, page: state.page)
+        state.zones = zones
     }
 
     private func hidePad() {
         overlay.hide()
+        dropTouches()
+        swipeFrom = nil
+        state.page = 0
+    }
+
+    /// Forgets the fingers on the pad without running anything.
+    private func dropTouches() {
         active.removeAll()
         stroke.removeAll()
         state.stroke = []
         state.finger = nil
         state.activeZone = nil
+    }
+
+    /// Two fingers moving sideways over the button row turn the page. True while it has the touches.
+    private func swipe(_ down: [Touch]) -> Bool {
+        let row = down.filter { Double($0.y) >= 1 - Layout.top && (Layout.edge...(1 - Layout.edge)).contains(Double($0.x)) }
+        let x = row.reduce(0) { $0 + Double($1.x) } / Double(max(row.count, 1))
+        if swipeFrom == nil {
+            guard row.count >= 2, state.pages > 1 else { return false }
+            swipeFrom = x
+            swiped = false
+            dropTouches()
+        } else if down.isEmpty {
+            swipeFrom = nil
+            if zonesStale { refreshZones() }
+        } else if !swiped, row.count >= 2, abs(x - swipeFrom!) > 0.08 {
+            swiped = true
+            state.page += x < swipeFrom! ? 1 : -1   // fingers move left: next page
+            refreshZones()
+        }
+        return true
     }
 
     private func frame(_ touches: [Touch]) {
@@ -128,12 +174,15 @@ final class Controller {
         guard padActive, !zones.isEmpty else { return }
         if fingersDown { showTimer?.invalidate(); overlay.show() }
 
+        if swipe(down) { return }
+
         let ids = Set(down.map(\.id))
         for (id, zone) in active where !ids.contains(id) {
             active[id] = nil
             if case .button(let a) = zones[zone].kind { a == .screenDraw ? setDrawing(!drawing) : Actions.perform(a) }
             if zones[zone].kind == .pad { finishStroke() }
         }
+        if zonesStale && down.isEmpty { refreshZones() }
         for t in down {
             let p = CGPoint(x: Double(t.x), y: Double(t.y))
             let zone = active[t.id] ?? Layout.zone(in: zones, at: p)
@@ -176,9 +225,16 @@ final class Controller {
     private func finishStroke() {
         defer { stroke.removeAll(); state.stroke = [] }
         guard Shapes.pathLength(stroke) > 0.15 else { return }
-        if recording != nil {
-            recording!.append(stroke)
-            if recording!.count >= 3 { state.message = "Saved. Name it in Settings." }
+        if let samples = state.recording {
+            guard samples.count < 3 else { return }
+            // A stroke that the earlier ones would not recognise teaches nothing: ask for it again.
+            let earlier = Shapes.templates([Gesture(name: "", action: .undo, samples: samples)])
+            if !samples.isEmpty, (Shapes.recognize(stroke, templates: earlier)?.score ?? 0) < Shapes.minScore {
+                state.message = "Different shape, draw it again \(samples.count + 1)/3"
+                return
+            }
+            state.recording = samples + [stroke]
+            state.message = samples.count == 2 ? "Now name it in Settings" : "Draw it \(samples.count + 2)/3"
             return
         }
         guard let r = Shapes.recognize(stroke, templates: Shapes.templates(Store.shared.config.gestures)) else { return }
