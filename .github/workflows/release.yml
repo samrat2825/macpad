@@ -12,6 +12,8 @@ jobs:
       - run: swift test
       - run: scripts/bundle.sh "${GITHUB_REF_NAME#v}"
       - run: ditto -c -k --keepParent build/CmdPad.app "CmdPad-${GITHUB_REF_NAME}.zip"
-      - run: gh release create "$GITHUB_REF_NAME" "CmdPad-${GITHUB_REF_NAME}.zip" --generate-notes --title "CmdPad $GITHUB_REF_NAME"
+      - run: |
+          gh release create "$GITHUB_REF_NAME" "CmdPad-${GITHUB_REF_NAME}.zip" --generate-notes --title "CmdPad $GITHUB_REF_NAME" \
+            || gh release upload "$GITHUB_REF_NAME" "CmdPad-${GITHUB_REF_NAME}.zip" --clobber
         env:
           GH_TOKEN: ${{ github.token }}
