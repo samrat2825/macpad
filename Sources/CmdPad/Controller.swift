@@ -11,6 +11,9 @@ final class Controller {
 
     private let state = PadState()
     private lazy var overlay = Overlay(state: state)
+    private lazy var screenDraw = ScreenDraw()
+    private(set) var drawing = false
+    var onDrawing: ((Bool) -> Void)?
     private var cmdHeld = false
     private var fingersDown = false
     private var tap: CFMachPort?
@@ -29,7 +32,7 @@ final class Controller {
 
     private func installTap() {
         let types: [CGEventType] = [.flagsChanged, .mouseMoved, .leftMouseDown, .leftMouseUp, .leftMouseDragged,
-                                    .rightMouseDown, .rightMouseUp, .rightMouseDragged, .scrollWheel]
+                                    .rightMouseDown, .rightMouseUp, .rightMouseDragged, .scrollWheel, .keyDown]
         let mask = types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
         let me = Unmanaged.passUnretained(self).toOpaque()
         diag("AXIsProcessTrusted=\(AXIsProcessTrusted())")
@@ -60,6 +63,8 @@ final class Controller {
             setCmd(event.flags.contains(.maskCommand))
             return Unmanaged.passUnretained(event)
         }
+        if drawing, let r = handleDrawing(type, event) { return r }
+        if type == .keyDown { return Unmanaged.passUnretained(event) }
         // shortcut: ⌘-click and ⌘-scroll on the trackpad are swallowed too while ⌘ is held; add a per-app allowlist if that bites
         return cmdHeld && fingersDown ? nil : Unmanaged.passUnretained(event)
     }
@@ -90,7 +95,7 @@ final class Controller {
         let ids = Set(down.map(\.id))
         for (id, zone) in active where !ids.contains(id) {
             active[id] = nil
-            if case .button(let a) = Layout.zones[zone].kind { Actions.perform(a) }
+            if case .button(let a) = Layout.zones[zone].kind { a == .screenDraw ? setDrawing(!drawing) : Actions.perform(a) }
             if Layout.zones[zone].kind == .pad { finishStroke() }
         }
         for t in down {
@@ -110,6 +115,29 @@ final class Controller {
 }
 
 extension Controller {
+    func setDrawing(_ on: Bool) {
+        guard on != drawing else { return }
+        drawing = on
+        on ? screenDraw.show() : screenDraw.hide()
+        onDrawing?(on)
+    }
+
+    /// Screen drawing: the trackpad press draws, so the app underneath never sees the click. nil lets the event through.
+    private func handleDrawing(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>?? {
+        switch type {
+        case .leftMouseDown: screenDraw.begin(event.location); return .some(nil)
+        case .leftMouseDragged: screenDraw.move(event.location); return .some(nil)
+        case .leftMouseUp: screenDraw.end(); return .some(nil)
+        case .keyDown:
+            switch event.getIntegerValueField(.keyboardEventKeycode) {
+            case 53: setDrawing(false); return .some(nil)          // esc
+            case 51, 117: screenDraw.clear(); return .some(nil)    // delete, forward delete
+            default: return nil
+            }
+        default: return nil
+        }
+    }
+
     /// Finger lifted in the middle pad: recognize the shape and run its action. A tap without movement does nothing.
     fileprivate func finishStroke() {
         defer { stroke.removeAll(); state.stroke = [] }

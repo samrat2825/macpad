@@ -3,7 +3,8 @@ import AppKit
 enum Actions {
     static func perform(_ a: Action) {
         // NX_KEYTYPE_PLAY, NX_KEYTYPE_NEXT, NX_KEYTYPE_PREVIOUS
-        let key: Int32 = switch a { case .playPause: 16; case .next: 17; case .previous: 18 }
+        guard a != .screenDraw else { return }   // handled by Controller
+        let key: Int32 = switch a { case .playPause: 16; case .next: 17; case .previous: 18; case .screenDraw: 0 }
         for down in [true, false] {
             let flag = down ? 0xa : 0xb
             NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: UInt(flag << 8)),

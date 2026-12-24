@@ -23,7 +23,7 @@ struct PadView: View {
                     let pts = state.stroke.map { CGPoint(x: $0.x * g.size.width, y: (1 - $0.y) * g.size.height) }
                     if let first = pts.first { path.move(to: first); pts.dropFirst().forEach { path.addLine(to: $0) } }
                 }
-                .stroke(.white, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                .stroke(Color.yellow, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
                 if let m = state.message {
                     Text(m).font(.title2.bold()).foregroundStyle(.white)
                         .position(x: g.size.width / 2, y: (1 - (1 - Layout.top) / 2) * g.size.height)
@@ -35,7 +35,7 @@ struct PadView: View {
             }
         }
         .padding(12)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 24))
+        .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 24))   // readable on light and dark screens
     }
 }
 
@@ -46,7 +46,7 @@ struct ZoneView: View {
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            RoundedRectangle(cornerRadius: 14).fill(active ? Color.accentColor.opacity(0.45) : Color.white.opacity(zone.kind == .pad ? 0.05 : 0.12))
+            RoundedRectangle(cornerRadius: 14).fill(active ? Color.accentColor.opacity(0.45) : Color.white.opacity(zone.kind == .pad ? 0.08 : 0.18))
             if case .slider(let s) = zone.kind {
                 let level = levels[s] ?? 0
                 GeometryReader { g in

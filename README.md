@@ -6,10 +6,14 @@ While ⌘ is held, a translucent pad appears on screen mirroring your trackpad, 
 
 - **Left edge**: brightness slider. Slide a finger up or down.
 - **Right edge**: volume slider.
-- **Top row**: Previous, Play / Pause, Next. Tap one to trigger it.
+- **Top row**: Previous, Play / Pause, Next, Draw. Tap one to trigger it.
 - **Middle**: a draw pad. Draw a shape with one finger: a circle opens Mission Control, a Z sends Undo, a tick opens Notes. Shapes and their actions live in `Sources/CmdPad/Shapes.swift`.
 
 Free, open source (MIT), no account, no tracking. Inspired by [ZincWolf Trackpad](https://zincwolf.app/).
+
+## Draw on your screen
+
+Tap **Draw** on the pad, or pick **Draw on Screen** from the menu bar. A red pen takes over the trackpad: press and drag to draw anywhere on screen, for pointing things out while sharing your screen in a call. Moving without pressing still moves the pointer. **⌫** clears, **esc** stops. Share your whole screen, not a single window, so the drawing is captured.
 
 ## Install
 

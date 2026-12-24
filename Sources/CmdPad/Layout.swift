@@ -1,6 +1,6 @@
 import CoreGraphics
 
-enum Action { case previous, playPause, next }
+enum Action { case previous, playPause, next, screenDraw }
 
 enum Slider { case brightness, volume }
 
@@ -21,14 +21,16 @@ enum Layout {
     static let top = 0.22    // height of the button row
 
     /// Same four parts as ZincWolf Trackpad: sliders on the edges, buttons along the top, a pad in the middle.
+    /// The fourth button toggles drawing on the screen.
     static let zones: [Zone] = {
-        let w = (1 - 2 * edge) / 3
+        let w = (1 - 2 * edge) / 4
         return [
             Zone(title: "Brightness", symbol: "sun.max.fill", kind: .slider(.brightness), rect: CGRect(x: 0, y: 0, width: edge, height: 1 - top)),
             Zone(title: "Volume", symbol: "speaker.wave.2.fill", kind: .slider(.volume), rect: CGRect(x: 1 - edge, y: 0, width: edge, height: 1 - top)),
             Zone(title: "Previous", symbol: "backward.fill", kind: .button(.previous), rect: CGRect(x: edge, y: 1 - top, width: w, height: top)),
             Zone(title: "Play / Pause", symbol: "playpause.fill", kind: .button(.playPause), rect: CGRect(x: edge + w, y: 1 - top, width: w, height: top)),
             Zone(title: "Next", symbol: "forward.fill", kind: .button(.next), rect: CGRect(x: edge + 2 * w, y: 1 - top, width: w, height: top)),
+            Zone(title: "Draw", symbol: "pencil.tip.crop.circle", kind: .button(.screenDraw), rect: CGRect(x: edge + 3 * w, y: 1 - top, width: w, height: top)),
             // shortcut: the middle does nothing yet; this is where ZincWolf's drawn shapes go
             Zone(title: "", symbol: "", kind: .pad, rect: CGRect(x: edge, y: 0, width: 1 - 2 * edge, height: 1 - top)),
         ]

@@ -14,12 +14,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.onStatus = { status.title = $0 }
         menu.addItem(withTitle: "Open System Settings…", action: #selector(openSettings), keyEquivalent: "")
         menu.addItem(.separator())
+        let draw = menu.addItem(withTitle: "Draw on Screen", action: #selector(toggleDraw), keyEquivalent: "d")
+        controller.onDrawing = { draw.state = $0 ? .on : .off }
+        menu.addItem(.separator())
         let login = menu.addItem(withTitle: "Launch at Login", action: #selector(toggleLogin(_:)), keyEquivalent: "")
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(withTitle: "Quit CmdPad", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         controller.start()
     }
+
+    @objc private func toggleDraw() { controller.setDrawing(!controller.drawing) }
 
     @objc private func openSettings() {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
