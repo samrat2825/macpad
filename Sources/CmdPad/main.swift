@@ -10,13 +10,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.image = NSImage(systemSymbolName: "rectangle.and.hand.point.up.left.filled", accessibilityDescription: "CmdPad")
         if item.button?.image == nil { item.button?.title = "⌘▭" }
         let menu = NSMenu()
-        menu.addItem(withTitle: "Hold ⌘ and touch the trackpad", action: nil, keyEquivalent: "")
+        let status = menu.addItem(withTitle: "Starting…", action: nil, keyEquivalent: "")
+        controller.onStatus = { status.title = $0 }
+        menu.addItem(withTitle: "Open System Settings…", action: #selector(openSettings), keyEquivalent: "")
         menu.addItem(.separator())
         let login = menu.addItem(withTitle: "Launch at Login", action: #selector(toggleLogin(_:)), keyEquivalent: "")
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(withTitle: "Quit CmdPad", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         controller.start()
+    }
+
+    @objc private func openSettings() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
 
     @objc private func toggleLogin(_ sender: NSMenuItem) {

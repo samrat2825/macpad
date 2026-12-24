@@ -2,6 +2,13 @@ import AppKit
 
 /// Holds ⌘ down: the trackpad becomes the pad. Lets go: the trackpad is a trackpad again.
 final class Controller {
+    /// Apple renamed the Accessibility pane in macOS 27.
+    static var permissionPane: String {
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        if v.majorVersion < 27 { return "Accessibility" }
+        return v.minorVersion >= 3 ? "System & App Protection Override" : "Device Control and Data Access"
+    }
+
     private let state = PadState()
     private lazy var overlay = Overlay(state: state)
     private var cmdHeld = false
@@ -9,6 +16,7 @@ final class Controller {
     private var tap: CFMachPort?
     private var active: [Int32: Int] = [:]   // finger id -> zone it landed in
     private var showTimer: Timer?
+    var onStatus: ((String) -> Void)?
 
     func start() {
         state.levels = [.brightness: Actions.level(.brightness), .volume: Actions.level(.volume)]
@@ -28,10 +36,14 @@ final class Controller {
             Unmanaged<Controller>.fromOpaque(ref!).takeUnretainedValue().handle(type, event)
         }, userInfo: me) else {
             // No Accessibility permission yet: try again until the user grants it in System Settings.
+            NSLog("CmdPad: waiting for Accessibility permission")
+            onStatus?("Needs permission: add CmdPad under \(Controller.permissionPane) and turn it on")
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.installTap() }
             return
         }
         self.tap = tap
+        NSLog("CmdPad: event tap installed")
+        onStatus?("Hold ⌘ and touch the trackpad")
         CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
     }
@@ -42,6 +54,7 @@ final class Controller {
             return Unmanaged.passUnretained(event)
         }
         if type == .flagsChanged {
+            NSLog("CmdPad: flags %@", event.flags.contains(.maskCommand) ? "cmd down" : "cmd up")
             setCmd(event.flags.contains(.maskCommand))
             return Unmanaged.passUnretained(event)
         }
