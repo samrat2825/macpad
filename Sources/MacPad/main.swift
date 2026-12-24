@@ -7,7 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ note: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.image = NSImage(systemSymbolName: "rectangle.and.hand.point.up.left.filled", accessibilityDescription: "CmdPad")
+        item.button?.image = NSImage(systemSymbolName: "rectangle.and.hand.point.up.left.filled", accessibilityDescription: "MacPad")
         if item.button?.image == nil { item.button?.title = "⌘▭" }
         let menu = NSMenu()
         let status = menu.addItem(withTitle: "Starting…", action: nil, keyEquivalent: "")
@@ -27,7 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         let login = menu.addItem(withTitle: "Launch at Login", action: #selector(toggleLogin(_:)), keyEquivalent: "")
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        menu.addItem(withTitle: "Quit CmdPad", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: "Quit MacPad", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         controller.start()
     }
@@ -47,7 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() } else { try SMAppService.mainApp.register() }
             sender.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        } catch { NSLog("CmdPad: launch at login failed: \(error)") }
+        } catch { NSLog("MacPad: launch at login failed: \(error)") }
     }
 }
 

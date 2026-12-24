@@ -4,6 +4,6 @@ about: Suggest a zone, action or improvement
 labels: enhancement
 ---
 
-**What would you like CmdPad to do**
+**What would you like MacPad to do**
 
 **Why it is useful**

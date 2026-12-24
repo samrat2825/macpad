@@ -1,5 +1,5 @@
 import XCTest
-@testable import CmdPad
+@testable import MacPad
 
 final class ShapesTests: XCTestCase {
     private func jitter(_ p: [CGPoint], scale: Double, dx: Double, dy: Double) -> [CGPoint] {

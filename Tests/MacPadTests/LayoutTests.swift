@@ -1,5 +1,5 @@
 import XCTest
-@testable import CmdPad
+@testable import MacPad
 
 final class LayoutTests: XCTestCase {
     func testFourParts() {

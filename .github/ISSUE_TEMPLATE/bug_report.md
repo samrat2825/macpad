@@ -14,4 +14,4 @@ labels: bug
 **Setup**
 - macOS version:
 - Mac model (Apple silicon or Intel):
-- CmdPad version:
+- MacPad version:

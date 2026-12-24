@@ -9,7 +9,7 @@ struct Touch {
 }
 
 /// Bridge to the private MultitouchSupport framework. This is the only way to get absolute finger
-/// positions on macOS, and the reason CmdPad cannot be sold on the Mac App Store.
+/// positions on macOS, and the reason MacPad cannot be sold on the Mac App Store.
 enum Multitouch {
     static var onFrame: (([Touch]) -> Void)?
 
@@ -40,7 +40,7 @@ enum Multitouch {
               let create = dlsym(h, "MTDeviceCreateList"),
               let register = dlsym(h, "MTRegisterContactFrameCallback"),
               let begin = dlsym(h, "MTDeviceStart") else {
-            NSLog("CmdPad: MultitouchSupport not available"); return
+            NSLog("MacPad: MultitouchSupport not available"); return
         }
         let createList = unsafeBitCast(create, to: (@convention(c) () -> CFArray).self)
         let registerCallback = unsafeBitCast(register, to: (@convention(c) (UnsafeMutableRawPointer, Callback) -> Void).self)

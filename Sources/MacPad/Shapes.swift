@@ -2,7 +2,7 @@ import CoreGraphics
 
 enum ShapeAction { case missionControl, undo, openNotes }
 
-/// $1 Unistroke Recognizer (Wobbrock, Wilson and Li, 2007), trimmed to what CmdPad needs.
+/// $1 Unistroke Recognizer (Wobbrock, Wilson and Li, 2007), trimmed to what MacPad needs.
 /// Draw a shape with one finger in the middle of the pad; the closest template wins if it scores well enough.
 enum Shapes {
     struct Template {

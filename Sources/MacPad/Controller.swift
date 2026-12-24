@@ -42,7 +42,7 @@ final class Controller {
         }, userInfo: me) else {
             // No Accessibility permission yet: try again until the user grants it in System Settings.
             diag("full default tap failed")
-            onStatus?("Needs permission: add CmdPad under \(Controller.permissionPane) and turn it on")
+            onStatus?("Needs permission: add MacPad under \(Controller.permissionPane) and turn it on")
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.installTap() }
             return
         }
@@ -153,9 +153,9 @@ extension Controller {
     }
 }
 
-/// Appends a line to ~/Library/Logs/CmdPad.log. Temporary diagnostics while permissions on macOS 27 are sorted out.
+/// Appends a line to ~/Library/Logs/MacPad.log. Temporary diagnostics while permissions on macOS 27 are sorted out.
 func diag(_ line: String) {
-    let url = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Logs/CmdPad.log")
+    let url = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Logs/MacPad.log")
     let data = Data("\(Date()) \(line)\n".utf8)
     if let h = try? FileHandle(forWritingTo: url) { h.seekToEndOfFile(); h.write(data); try? h.close() } else { try? data.write(to: url) }
 }

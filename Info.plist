@@ -2,10 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>CmdPad</string>
-    <key>CFBundleDisplayName</key><string>CmdPad</string>
-    <key>CFBundleIdentifier</key><string>com.algosmiths.cmdpad</string>
-    <key>CFBundleExecutable</key><string>CmdPad</string>
+    <key>CFBundleName</key><string>MacPad</string>
+    <key>CFBundleDisplayName</key><string>MacPad</string>
+    <key>CFBundleIdentifier</key><string>com.macpad.app</string>
+    <key>CFBundleExecutable</key><string>MacPad</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>__VERSION__</string>
     <key>CFBundleVersion</key><string>__VERSION__</string>

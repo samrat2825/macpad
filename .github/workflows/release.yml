@@ -13,7 +13,7 @@ jobs:
       - run: scripts/bundle.sh "${GITHUB_REF_NAME#v}"
       - run: scripts/dmg.sh "${GITHUB_REF_NAME#v}"
       - run: |
-          gh release create "$GITHUB_REF_NAME" build/CmdPad-*.dmg --generate-notes --title "CmdPad $GITHUB_REF_NAME" \
-            || gh release upload "$GITHUB_REF_NAME" build/CmdPad-*.dmg --clobber
+          gh release create "$GITHUB_REF_NAME" build/MacPad-*.dmg --generate-notes --title "MacPad $GITHUB_REF_NAME" \
+            || gh release upload "$GITHUB_REF_NAME" build/MacPad-*.dmg --clobber
         env:
           GH_TOKEN: ${{ github.token }}
