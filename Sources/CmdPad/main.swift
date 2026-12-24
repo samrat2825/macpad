@@ -13,6 +13,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let status = menu.addItem(withTitle: "Starting…", action: nil, keyEquivalent: "")
         controller.onStatus = { status.title = $0 }
         menu.addItem(withTitle: "Open System Settings…", action: #selector(openSettings), keyEquivalent: "")
+        let keyMenu = NSMenu()
+        for k in HoldKey.allCases {
+            let item = keyMenu.addItem(withTitle: k.title, action: #selector(pickKey(_:)), keyEquivalent: "")
+            item.representedObject = k.rawValue
+            item.state = k == HoldKey.current ? .on : .off
+        }
+        let keyItem = menu.addItem(withTitle: "Hold Key", action: nil, keyEquivalent: "")
+        keyItem.submenu = keyMenu
         menu.addItem(.separator())
         let draw = menu.addItem(withTitle: "Draw on Screen", action: #selector(toggleDraw), keyEquivalent: "d")
         controller.onDrawing = { draw.state = $0 ? .on : .off }
@@ -22,6 +30,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(withTitle: "Quit CmdPad", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         controller.start()
+    }
+
+    @objc private func pickKey(_ sender: NSMenuItem) {
+        HoldKey.current = HoldKey(rawValue: sender.representedObject as? String ?? "") ?? .rightCommand
+        sender.menu?.items.forEach { $0.state = $0 == sender ? .on : .off }
     }
 
     @objc private func toggleDraw() { controller.setDrawing(!controller.drawing) }

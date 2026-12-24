@@ -1,6 +1,6 @@
 import AppKit
 
-/// Holds ⌘ down: the trackpad becomes the pad. Lets go: the trackpad is a trackpad again.
+/// Holds the chosen key down: the trackpad becomes the pad. Lets go: the trackpad is a trackpad again.
 final class Controller {
     /// Apple renamed the Accessibility pane in macOS 27.
     static var permissionPane: String {
@@ -14,7 +14,7 @@ final class Controller {
     private lazy var screenDraw = ScreenDraw()
     private(set) var drawing = false
     var onDrawing: ((Bool) -> Void)?
-    private var cmdHeld = false
+    private var keyHeld = false
     private var fingersDown = false
     private var tap: CFMachPort?
     private var active: [Int32: Int] = [:]   // finger id -> zone it landed in
@@ -48,7 +48,7 @@ final class Controller {
         }
         self.tap = tap
         diag("event tap installed")
-        onStatus?("Hold ⌘ and touch the trackpad")
+        onStatus?("Hold \(HoldKey.current.title) and touch the trackpad")
         CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
     }
@@ -59,22 +59,21 @@ final class Controller {
             return Unmanaged.passUnretained(event)
         }
         if type == .flagsChanged {
-            diag("flags cmd=\(event.flags.contains(.maskCommand))")
-            setCmd(event.flags.contains(.maskCommand))
+            if let held = HoldKey.current.isHeld(keyCode: event.getIntegerValueField(.keyboardEventKeycode), flags: event.flags) { setHeld(held) }
             return Unmanaged.passUnretained(event)
         }
         if drawing, let r = handleDrawing(type, event) { return r }
         if type == .keyDown { return Unmanaged.passUnretained(event) }
-        // shortcut: ⌘-click and ⌘-scroll on the trackpad are swallowed too while ⌘ is held; add a per-app allowlist if that bites
-        return cmdHeld && fingersDown ? nil : Unmanaged.passUnretained(event)
+        // shortcut: clicks and scrolls on the trackpad are swallowed while the hold key is down; add a per-app allowlist if that bites
+        return keyHeld && fingersDown ? nil : Unmanaged.passUnretained(event)
     }
 
-    private func setCmd(_ held: Bool) {
-        guard held != cmdHeld else { return }
-        cmdHeld = held
+    private func setHeld(_ held: Bool) {
+        guard held != keyHeld else { return }
+        keyHeld = held
         showTimer?.invalidate()
         if held {
-            // Delay so ⌘C, ⌘V and friends do not flash the pad.
+            // Delay so shortcuts using the key do not flash the pad.
             showTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: false) { [weak self] _ in self?.overlay.show() }
         } else {
             overlay.hide()
@@ -89,7 +88,7 @@ final class Controller {
     private func frame(_ touches: [Touch]) {
         let down = touches.filter { $0.state == 3 || $0.state == 4 }   // makeTouch, touching
         fingersDown = !down.isEmpty
-        guard cmdHeld else { return }
+        guard keyHeld else { return }
         if fingersDown { showTimer?.invalidate(); overlay.show() }
 
         let ids = Set(down.map(\.id))
