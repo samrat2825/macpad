@@ -1,0 +1,91 @@
+import AppKit
+
+/// Holds ⌘ down: the trackpad becomes the pad. Lets go: the trackpad is a trackpad again.
+final class Controller {
+    private let state = PadState()
+    private lazy var overlay = Overlay(state: state)
+    private var cmdHeld = false
+    private var fingersDown = false
+    private var tap: CFMachPort?
+    private var active: [Int32: Int] = [:]   // finger id -> zone it landed in
+    private var showTimer: Timer?
+
+    func start() {
+        state.volume = Actions.volume()
+        Multitouch.onFrame = { [weak self] in self?.frame($0) }
+        Multitouch.start()
+        AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary)
+        installTap()
+    }
+
+    private func installTap() {
+        let types: [CGEventType] = [.flagsChanged, .mouseMoved, .leftMouseDown, .leftMouseUp, .leftMouseDragged,
+                                    .rightMouseDown, .rightMouseUp, .rightMouseDragged, .scrollWheel]
+        let mask = types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
+        let me = Unmanaged.passUnretained(self).toOpaque()
+        guard let tap = CGEvent.tapCreate(tap: .cghidEventTap, place: .headInsertEventTap, options: .defaultTap,
+                                          eventsOfInterest: mask, callback: { _, type, event, ref in
+            Unmanaged<Controller>.fromOpaque(ref!).takeUnretainedValue().handle(type, event)
+        }, userInfo: me) else {
+            // No Accessibility permission yet: try again until the user grants it in System Settings.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.installTap() }
+            return
+        }
+        self.tap = tap
+        CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
+        CGEvent.tapEnable(tap: tap, enable: true)
+    }
+
+    private func handle(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+            return Unmanaged.passUnretained(event)
+        }
+        if type == .flagsChanged {
+            setCmd(event.flags.contains(.maskCommand))
+            return Unmanaged.passUnretained(event)
+        }
+        // shortcut: ⌘-click and ⌘-scroll on the trackpad are swallowed too while ⌘ is held; add a per-app allowlist if that bites
+        return cmdHeld && fingersDown ? nil : Unmanaged.passUnretained(event)
+    }
+
+    private func setCmd(_ held: Bool) {
+        guard held != cmdHeld else { return }
+        cmdHeld = held
+        showTimer?.invalidate()
+        if held {
+            // Delay so ⌘C, ⌘V and friends do not flash the pad.
+            showTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: false) { [weak self] _ in self?.overlay.show() }
+        } else {
+            overlay.hide()
+            active.removeAll()
+            state.finger = nil
+            state.activeZone = nil
+        }
+    }
+
+    private func frame(_ touches: [Touch]) {
+        let down = touches.filter { $0.state == 3 || $0.state == 4 }   // makeTouch, touching
+        fingersDown = !down.isEmpty
+        guard cmdHeld else { return }
+        if fingersDown { showTimer?.invalidate(); overlay.show() }
+
+        let ids = Set(down.map(\.id))
+        for (id, zone) in active where !ids.contains(id) {
+            active[id] = nil
+            if case .button(let a) = Layout.zones[zone].kind { Actions.perform(a) }
+        }
+        for t in down {
+            let p = CGPoint(x: Double(t.x), y: Double(t.y))
+            let zone = active[t.id] ?? Layout.zone(at: p)
+            active[t.id] = zone
+            state.finger = p
+            state.activeZone = zone
+            if Layout.zones[zone].kind == .slider {
+                let v = Layout.sliderValue(at: p, zone: zone)
+                if abs(v - state.volume) >= 0.02 { state.volume = v; Actions.setVolume(v) }
+            }
+        }
+        if down.isEmpty { state.finger = nil; state.activeZone = nil }
+    }
+}
