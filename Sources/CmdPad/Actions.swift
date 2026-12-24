@@ -13,6 +13,21 @@ enum Actions {
         }
     }
 
+    static func perform(_ a: ShapeAction) {
+        switch a {
+        case .missionControl:
+            NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Mission Control.app"))
+        case .openNotes:
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Notes") { NSWorkspace.shared.openApplication(at: url, configuration: .init()) }
+        case .undo:
+            for down in [true, false] {   // ⌘Z, key code 6
+                let e = CGEvent(keyboardEventSource: nil, virtualKey: 6, keyDown: down)
+                e?.flags = .maskCommand
+                e?.post(tap: .cghidEventTap)
+            }
+        }
+    }
+
     static func level(_ s: Slider) -> Double {
         switch s {
         case .volume:

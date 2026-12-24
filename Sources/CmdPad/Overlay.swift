@@ -4,6 +4,8 @@ import SwiftUI
     var finger: CGPoint?
     var activeZone: Int?
     var levels: [Slider: Double] = [:]
+    var stroke: [CGPoint] = []
+    var message: String?
 }
 
 struct PadView: View {
@@ -16,6 +18,15 @@ struct PadView: View {
                     ZoneView(zone: z, active: state.activeZone == i, levels: state.levels)
                         .frame(width: z.rect.width * g.size.width - 8, height: z.rect.height * g.size.height - 8)
                         .position(x: z.rect.midX * g.size.width, y: (1 - z.rect.midY) * g.size.height)
+                }
+                Path { path in
+                    let pts = state.stroke.map { CGPoint(x: $0.x * g.size.width, y: (1 - $0.y) * g.size.height) }
+                    if let first = pts.first { path.move(to: first); pts.dropFirst().forEach { path.addLine(to: $0) } }
+                }
+                .stroke(.white, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                if let m = state.message {
+                    Text(m).font(.title2.bold()).foregroundStyle(.white)
+                        .position(x: g.size.width / 2, y: (1 - (1 - Layout.top) / 2) * g.size.height)
                 }
                 if let f = state.finger {
                     Circle().fill(.white).frame(width: 18, height: 18).shadow(radius: 4)
@@ -49,7 +60,10 @@ struct ZoneView: View {
                     Text("\(Int(level * 100))%").font(.caption2)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if zone.kind != .pad {
+            } else if zone.kind == .pad {
+                Text("Draw ○ Mission Control · Z Undo · ✓ Notes").font(.caption2).opacity(0.6)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).padding(.bottom, 6)
+            } else {
                 VStack(spacing: 4) {
                     Image(systemName: zone.symbol).font(.system(size: 22))
                     Text(zone.title).font(.caption2)

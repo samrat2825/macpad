@@ -11,3 +11,4 @@ jobs:
       - run: swift build
       - run: swift test
       - run: scripts/bundle.sh 0.0.0-ci
+      - run: scripts/dmg.sh 0.0.0-ci

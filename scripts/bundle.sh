@@ -8,6 +8,7 @@ APP=build/CmdPad.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 cp .build/release/CmdPad "$APP/Contents/MacOS/"
+mkdir -p "$APP/Contents/Resources" && cp Assets/AppIcon.icns "$APP/Contents/Resources/"
 sed "s/__VERSION__/$VERSION/g" Info.plist > "$APP/Contents/Info.plist"
 # Ad-hoc signature. Set CODESIGN_IDENTITY to a Developer ID to sign for distribution.
 codesign --force --sign "${CODESIGN_IDENTITY:--}" "$APP"
