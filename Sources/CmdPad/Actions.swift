@@ -13,12 +13,32 @@ enum Actions {
         }
     }
 
-    // shortcut: AppleScript costs ~20 ms a call, fine for a slider that updates every 2%; move to CoreAudio if it ever lags
-    static func volume() -> Double {
-        Double(NSAppleScript(source: "output volume of (get volume settings)")?.executeAndReturnError(nil).int32Value ?? 0) / 100
+    static func level(_ s: Slider) -> Double {
+        switch s {
+        case .volume:
+            // shortcut: AppleScript costs ~20 ms a call, fine for a slider that updates every 2%; move to CoreAudio if it ever lags
+            return Double(NSAppleScript(source: "output volume of (get volume settings)")?.executeAndReturnError(nil).int32Value ?? 0) / 100
+        case .brightness:
+            var b: Float = 0
+            if let f = displayServices("DisplayServicesGetBrightness") {
+                _ = unsafeBitCast(f, to: (@convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Float>) -> Int32).self)(CGMainDisplayID(), &b)
+            }
+            return Double(b)
+        }
     }
 
-    static func setVolume(_ v: Double) {
-        NSAppleScript(source: "set volume output volume \(Int((v * 100).rounded()))")?.executeAndReturnError(nil)
+    static func setLevel(_ s: Slider, _ v: Double) {
+        switch s {
+        case .volume:
+            NSAppleScript(source: "set volume output volume \(Int((v * 100).rounded()))")?.executeAndReturnError(nil)
+        case .brightness:
+            if let f = displayServices("DisplayServicesSetBrightness") {
+                _ = unsafeBitCast(f, to: (@convention(c) (CGDirectDisplayID, Float) -> Int32).self)(CGMainDisplayID(), Float(v))
+            }
+        }
     }
+
+    // Private framework; it is how Control Center sets brightness. External displays without DDC are ignored.
+    private static let ds = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_NOW)
+    private static func displayServices(_ name: String) -> UnsafeMutableRawPointer? { ds.flatMap { dlsym($0, name) } }
 }

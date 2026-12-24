@@ -11,7 +11,7 @@ final class Controller {
     private var showTimer: Timer?
 
     func start() {
-        state.volume = Actions.volume()
+        state.levels = [.brightness: Actions.level(.brightness), .volume: Actions.level(.volume)]
         Multitouch.onFrame = { [weak self] in self?.frame($0) }
         Multitouch.start()
         AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary)
@@ -81,9 +81,9 @@ final class Controller {
             active[t.id] = zone
             state.finger = p
             state.activeZone = zone
-            if Layout.zones[zone].kind == .slider {
+            if case .slider(let s) = Layout.zones[zone].kind {
                 let v = Layout.sliderValue(at: p, zone: zone)
-                if abs(v - state.volume) >= 0.02 { state.volume = v; Actions.setVolume(v) }
+                if abs(v - (state.levels[s] ?? -1)) >= 0.02 { state.levels[s] = v; Actions.setLevel(s, v) }
             }
         }
         if down.isEmpty { state.finger = nil; state.activeZone = nil }

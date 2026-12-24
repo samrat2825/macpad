@@ -3,7 +3,7 @@ import SwiftUI
 @Observable final class PadState {
     var finger: CGPoint?
     var activeZone: Int?
-    var volume: Double = 0
+    var levels: [Slider: Double] = [:]
 }
 
 struct PadView: View {
@@ -13,7 +13,7 @@ struct PadView: View {
         GeometryReader { g in
             ZStack {
                 ForEach(Array(Layout.zones.enumerated()), id: \.offset) { i, z in
-                    ZoneView(zone: z, active: state.activeZone == i, volume: state.volume)
+                    ZoneView(zone: z, active: state.activeZone == i, levels: state.levels)
                         .frame(width: z.rect.width * g.size.width - 8, height: z.rect.height * g.size.height - 8)
                         .position(x: z.rect.midX * g.size.width, y: (1 - z.rect.midY) * g.size.height)
                 }
@@ -31,21 +31,31 @@ struct PadView: View {
 struct ZoneView: View {
     let zone: Zone
     let active: Bool
-    let volume: Double
+    let levels: [Slider: Double]
 
     var body: some View {
-        ZStack(alignment: .leading) {
-            RoundedRectangle(cornerRadius: 14).fill(active ? Color.accentColor.opacity(0.45) : Color.white.opacity(0.12))
-            if zone.kind == .slider {
+        ZStack(alignment: .bottomLeading) {
+            RoundedRectangle(cornerRadius: 14).fill(active ? Color.accentColor.opacity(0.45) : Color.white.opacity(zone.kind == .pad ? 0.05 : 0.12))
+            if case .slider(let s) = zone.kind {
+                let level = levels[s] ?? 0
                 GeometryReader { g in
-                    RoundedRectangle(cornerRadius: 14).fill(Color.accentColor.opacity(0.6)).frame(width: g.size.width * volume)
+                    RoundedRectangle(cornerRadius: 14).fill(Color.accentColor.opacity(0.6))
+                        .frame(width: zone.isVertical ? g.size.width : g.size.width * level,
+                               height: zone.isVertical ? g.size.height * level : g.size.height)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
                 }
+                VStack(spacing: 6) {
+                    Image(systemName: zone.symbol).font(.system(size: 20))
+                    Text("\(Int(level * 100))%").font(.caption2)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if zone.kind != .pad {
+                VStack(spacing: 4) {
+                    Image(systemName: zone.symbol).font(.system(size: 22))
+                    Text(zone.title).font(.caption2)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            VStack(spacing: 6) {
-                Image(systemName: zone.symbol).font(.system(size: 28))
-                Text(zone.kind == .slider ? "\(zone.title) \(Int(volume * 100))%" : zone.title).font(.caption)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .foregroundStyle(.white)
     }
