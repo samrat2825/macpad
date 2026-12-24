@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 mkdir -p build docs
-cp scripts/mockups.swift build/mockups_main.swift && swiftc -O Sources/MacPad/Layout.swift Sources/MacPad/Shapes.swift Sources/MacPad/Overlay.swift Sources/MacPad/ScreenDraw.swift build/mockups_main.swift -o build/mockups 2>&1 | grep -v "xcrun\|PlatformPath" || true
+cp scripts/mockups.swift build/mockups_main.swift && swiftc -O Sources/MacPad/Config.swift Sources/MacPad/HoldKey.swift Sources/MacPad/Layout.swift Sources/MacPad/Shapes.swift Sources/MacPad/Overlay.swift Sources/MacPad/ScreenDraw.swift build/mockups_main.swift -o build/mockups 2>&1 | grep -v "xcrun\|PlatformPath" || true
 build/mockups
 ffmpeg -v error -y -framerate 12 -i build/gif/f%03d.png -vf "split[a][b];[a]palettegen=max_colors=128[p];[b][p]paletteuse=dither=bayer" docs/demo.gif
 echo "docs/demo.gif"

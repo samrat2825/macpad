@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 /// The modifier you hold to turn the trackpad into the pad. Right ⌘ by default: nobody copies or pastes with it.
-enum HoldKey: String, CaseIterable {
+enum HoldKey: String, Codable, CaseIterable {
     case rightCommand, leftCommand, rightOption, leftOption, leftControl, rightControl, leftShift, rightShift
 
     var title: String {
@@ -13,8 +13,6 @@ enum HoldKey: String, CaseIterable {
         case .leftShift: "Left ⇧"; case .rightShift: "Right ⇧"
         }
     }
-
-    var symbol: String { String(title.last!) }
 
     /// Virtual key code reported by a flagsChanged event.
     var keyCode: Int64 {
@@ -38,10 +36,5 @@ enum HoldKey: String, CaseIterable {
     /// Is this key down after the given flagsChanged event? nil when another key changed.
     func isHeld(keyCode: Int64, flags: CGEventFlags) -> Bool? {
         keyCode == self.keyCode ? flags.contains(flag) : nil
-    }
-
-    static var current: HoldKey {
-        get { HoldKey(rawValue: UserDefaults.standard.string(forKey: "holdKey") ?? "") ?? .rightCommand }
-        set { UserDefaults.standard.set(newValue.rawValue, forKey: "holdKey") }
     }
 }

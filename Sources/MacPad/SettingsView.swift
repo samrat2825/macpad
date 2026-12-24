@@ -1,0 +1,137 @@
+import SwiftUI
+
+/// The settings window: Pad, Buttons, Gestures, Snippets.
+struct SettingsView: View {
+    @Bindable var store = Store.shared
+    let controller: Controller
+
+    var body: some View {
+        TabView {
+            padTab.tabItem { Label("Pad", systemImage: "rectangle.and.hand.point.up.left.filled") }
+            ButtonsTab(store: store).tabItem { Label("Buttons", systemImage: "square.grid.3x1.below.line.grid.1x2") }
+            GesturesTab(store: store, controller: controller).tabItem { Label("Gestures", systemImage: "scribble") }
+            SnippetsTab(store: store).tabItem { Label("Snippets", systemImage: "text.quote") }
+        }
+        .frame(width: 520, height: 420)
+        .padding()
+    }
+
+    private var padTab: some View {
+        Form {
+            Picker("Hold key", selection: $store.config.holdKey) { ForEach(HoldKey.allCases, id: \.self) { Text($0.title) } }
+            Picker("Placement", selection: $store.config.placement) { ForEach(Config.Placement.allCases, id: \.self) { Text($0.rawValue.capitalized) } }.pickerStyle(.segmented)
+            Slider(value: $store.config.scale, in: 0.6...1.6) { Text("Size") }
+            Slider(value: $store.config.opacity, in: 0.2...1) { Text("Opacity") }
+            Text("Double-tap the hold key to lock the pad on; double-tap again to release. A locked pad lets clicks through.").font(.caption).foregroundStyle(.secondary)
+        }
+        .formStyle(.grouped)
+    }
+}
+
+struct ButtonsTab: View {
+    @Bindable var store: Store
+    @State private var layoutId: UUID = Store.shared.config.defaultLayout.id
+
+    private var index: Int { store.config.layouts.firstIndex { $0.id == layoutId } ?? 0 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Picker("Layout", selection: $layoutId) {
+                    ForEach(store.config.layouts) { Text($0.appName ?? "Default").tag($0.id) }
+                }
+                Menu("Add app…") {
+                    ForEach(NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.bundleIdentifier != nil }.sorted { ($0.localizedName ?? "") < ($1.localizedName ?? "") }, id: \.processIdentifier) { app in
+                        Button(app.localizedName ?? app.bundleIdentifier!) {
+                            var l = store.config.defaultLayout; l.id = UUID(); l.app = app.bundleIdentifier; l.appName = app.localizedName
+                            store.config.layouts.append(l); layoutId = l.id
+                        }
+                    }
+                }
+                if store.config.layouts[index].app != nil {
+                    Button("Remove", role: .destructive) { store.config.layouts.remove(at: index); layoutId = store.config.defaultLayout.id }
+                }
+            }
+            Text("Up to 8 buttons along the top of the pad. An app's layout takes over when that app is in front.").font(.caption).foregroundStyle(.secondary)
+            List {
+                ForEach($store.config.layouts[index].buttons) { $b in
+                    ActionPicker(label: "", action: $b.action)
+                }
+                .onMove { store.config.layouts[index].buttons.move(fromOffsets: $0, toOffset: $1) }
+                .onDelete { store.config.layouts[index].buttons.remove(atOffsets: $0) }
+            }
+            HStack {
+                Button("Add button") { store.config.layouts[index].buttons.append(PadButton(.copy)) }.disabled(store.config.layouts[index].buttons.count >= 8)
+                Text("Drag to reorder, delete to remove.").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+struct ActionPicker: View {
+    let label: String
+    @Binding var action: ActionSpec
+
+    var body: some View {
+        Picker(label, selection: $action) {
+            ForEach(ActionSpec.palette(), id: \.self) { a in Label(a.title, systemImage: a.symbol).tag(a) }
+        }
+    }
+}
+
+struct GesturesTab: View {
+    @Bindable var store: Store
+    let controller: Controller
+    @State private var name = ""
+    @State private var action: ActionSpec = .undo
+    @State private var teaching = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            List {
+                ForEach($store.config.gestures) { $g in
+                    HStack { Text(g.name).frame(width: 100, alignment: .leading); ActionPicker(label: "", action: $g.action) }
+                }
+                .onDelete { store.config.gestures.remove(atOffsets: $0) }
+            }
+            if teaching {
+                let done = controller.recording?.count ?? 0
+                if done < 3 {
+                    Text("Hold the key and draw your shape in the middle of the pad. \(done)/3 done.").font(.callout)
+                    Button("Cancel") { teaching = false; controller.recording = nil }
+                } else {
+                    HStack {
+                        TextField("Name", text: $name).frame(width: 120)
+                        ActionPicker(label: "", action: $action)
+                        Button("Save") {
+                            store.config.gestures.append(Gesture(name: name.isEmpty ? "Shape" : name, action: action, samples: controller.recording ?? []))
+                            teaching = false; controller.recording = nil; name = ""
+                        }
+                    }
+                }
+            } else {
+                Button("Teach a new shape") { teaching = true; controller.recording = [] }
+            }
+        }
+    }
+}
+
+struct SnippetsTab: View {
+    @Bindable var store: Store
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Text a button types for you. Give a button the snippet under Buttons.").font(.caption).foregroundStyle(.secondary)
+            List {
+                ForEach($store.config.snippets) { $s in
+                    VStack(alignment: .leading) {
+                        TextField("Title", text: $s.title).font(.headline)
+                        TextField("Text", text: $s.text, axis: .vertical).lineLimit(1...4)
+                    }
+                }
+                .onDelete { store.config.snippets.remove(atOffsets: $0) }
+            }
+            Button("Add snippet") { store.config.snippets.append(Snippet(title: "New snippet", text: "")) }
+        }
+    }
+}

@@ -1,6 +1,6 @@
 import AppKit
 
-/// Holds the chosen key down: the trackpad becomes the pad. Lets go: the trackpad is a trackpad again.
+/// Holds the chosen key down: the trackpad becomes the pad. Double-tap the key: the pad locks on until the next double-tap.
 final class Controller {
     /// Apple renamed the Accessibility pane in macOS 27.
     static var permissionPane: String {
@@ -9,18 +9,27 @@ final class Controller {
         return v.minorVersion >= 3 ? "System & App Protection Override" : "Device Control and Data Access"
     }
 
-    private let state = PadState()
+    let state = PadState()
     private lazy var overlay = Overlay(state: state)
     private lazy var screenDraw = ScreenDraw()
     private(set) var drawing = false
+    private(set) var locked = false
     var onDrawing: ((Bool) -> Void)?
+    var onStatus: ((String) -> Void)?
+
     private var keyHeld = false
+    private var lastKeyDown = Date.distantPast
     private var fingersDown = false
     private var tap: CFMachPort?
     private var active: [Int32: Int] = [:]   // finger id -> zone it landed in
     private var stroke: [CGPoint] = []       // finger path in the middle pad
     private var showTimer: Timer?
-    var onStatus: ((String) -> Void)?
+    private var zones: [Zone] = []
+
+    /// While teaching a gesture: strokes drawn so far. The settings window reads these.
+    var recording: [[CGPoint]]? { didSet { state.message = recording.map { "Draw it \($0.count + 1)/3" } } }
+
+    private var padActive: Bool { keyHeld || locked }
 
     func start() {
         state.levels = [.brightness: Actions.level(.brightness), .volume: Actions.level(.volume)]
@@ -40,7 +49,7 @@ final class Controller {
                                           eventsOfInterest: mask, callback: { _, type, event, ref in
             Unmanaged<Controller>.fromOpaque(ref!).takeUnretainedValue().handle(type, event)
         }, userInfo: me) else {
-            // No Accessibility permission yet: try again until the user grants it in System Settings.
+            // No permission yet: try again until the user grants it in System Settings.
             diag("full default tap failed")
             onStatus?("Needs permission: add MacPad under \(Controller.permissionPane) and turn it on")
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.installTap() }
@@ -48,7 +57,7 @@ final class Controller {
         }
         self.tap = tap
         diag("event tap installed")
-        onStatus?("Hold \(HoldKey.current.title) and touch the trackpad")
+        onStatus?("Hold \(Store.shared.config.holdKey.title) and touch the trackpad")
         CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
     }
@@ -59,12 +68,12 @@ final class Controller {
             return Unmanaged.passUnretained(event)
         }
         if type == .flagsChanged {
-            if let held = HoldKey.current.isHeld(keyCode: event.getIntegerValueField(.keyboardEventKeycode), flags: event.flags) { setHeld(held) }
+            if let held = Store.shared.config.holdKey.isHeld(keyCode: event.getIntegerValueField(.keyboardEventKeycode), flags: event.flags) { setHeld(held) }
             return Unmanaged.passUnretained(event)
         }
         if drawing, let r = handleDrawing(type, event) { return r }
         if type == .keyDown { return Unmanaged.passUnretained(event) }
-        // shortcut: clicks and scrolls on the trackpad are swallowed while the hold key is down; add a per-app allowlist if that bites
+        // Only while the key is physically held: a locked pad lets clicks and scrolls through.
         return keyHeld && fingersDown ? nil : Unmanaged.passUnretained(event)
     }
 
@@ -73,47 +82,62 @@ final class Controller {
         keyHeld = held
         showTimer?.invalidate()
         if held {
+            if Date().timeIntervalSince(lastKeyDown) < 0.4 { setLocked(!locked) }
+            lastKeyDown = Date()
+            if locked { return }
+            let app = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+            zones = Layout.zones(buttons: Store.shared.config.layout(for: app).buttons.map(\.action))
+            state.zones = zones
             // Delay so shortcuts using the key do not flash the pad.
             showTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: false) { [weak self] _ in self?.overlay.show() }
-        } else {
-            overlay.hide()
-            active.removeAll()
-            stroke.removeAll()
-            state.stroke = []
-            state.finger = nil
-            state.activeZone = nil
+        } else if !locked {
+            hidePad()
         }
+    }
+
+    func setLocked(_ on: Bool) {
+        locked = on
+        state.locked = on
+        if on { if zones.isEmpty { zones = Layout.zones(buttons: Store.shared.config.defaultLayout.buttons.map(\.action)); state.zones = zones }; overlay.show() }
+        else if !keyHeld { hidePad() }
+    }
+
+    private func hidePad() {
+        overlay.hide()
+        active.removeAll()
+        stroke.removeAll()
+        state.stroke = []
+        state.finger = nil
+        state.activeZone = nil
     }
 
     private func frame(_ touches: [Touch]) {
         let down = touches.filter { $0.state == 3 || $0.state == 4 }   // makeTouch, touching
         fingersDown = !down.isEmpty
-        guard keyHeld else { return }
+        guard padActive, !zones.isEmpty else { return }
         if fingersDown { showTimer?.invalidate(); overlay.show() }
 
         let ids = Set(down.map(\.id))
         for (id, zone) in active where !ids.contains(id) {
             active[id] = nil
-            if case .button(let a) = Layout.zones[zone].kind { a == .screenDraw ? setDrawing(!drawing) : Actions.perform(a) }
-            if Layout.zones[zone].kind == .pad { finishStroke() }
+            if case .button(let a) = zones[zone].kind { a == .screenDraw ? setDrawing(!drawing) : Actions.perform(a) }
+            if zones[zone].kind == .pad { finishStroke() }
         }
         for t in down {
             let p = CGPoint(x: Double(t.x), y: Double(t.y))
-            let zone = active[t.id] ?? Layout.zone(at: p)
+            let zone = active[t.id] ?? Layout.zone(in: zones, at: p)
             active[t.id] = zone
             state.finger = p
             state.activeZone = zone
-            if Layout.zones[zone].kind == .pad { stroke.append(p); state.stroke = stroke }
-            if case .slider(let s) = Layout.zones[zone].kind {
-                let v = Layout.sliderValue(at: p, zone: zone)
+            if zones[zone].kind == .pad { stroke.append(p); state.stroke = stroke }
+            if case .slider(let s) = zones[zone].kind {
+                let v = Layout.sliderValue(in: zones, at: p, zone: zone)
                 if abs(v - (state.levels[s] ?? -1)) >= 0.02 { state.levels[s] = v; Actions.setLevel(s, v) }
             }
         }
         if down.isEmpty { state.finger = nil; state.activeZone = nil }
     }
-}
 
-extension Controller {
     func setDrawing(_ on: Bool) {
         guard on != drawing else { return }
         drawing = on
@@ -137,14 +161,20 @@ extension Controller {
         }
     }
 
-    /// Finger lifted in the middle pad: recognize the shape and run its action. A tap without movement does nothing.
-    fileprivate func finishStroke() {
+    /// Finger lifted in the middle pad: teach, or recognize the shape and run its action. A tap without movement does nothing.
+    private func finishStroke() {
         defer { stroke.removeAll(); state.stroke = [] }
-        guard Shapes.pathLength(stroke) > 0.15, let r = Shapes.recognize(stroke) else { return }
+        guard Shapes.pathLength(stroke) > 0.15 else { return }
+        if recording != nil {
+            recording!.append(stroke)
+            if recording!.count >= 3 { state.message = "Saved. Name it in Settings." }
+            return
+        }
+        guard let r = Shapes.recognize(stroke, templates: Shapes.templates(Store.shared.config.gestures)) else { return }
         diag("shape \(r.template.name) \(r.score)")
         guard r.score >= Shapes.minScore else { flash("?"); return }
         flash(r.template.name)
-        Actions.perform(r.template.action)
+        r.template.action == .screenDraw ? setDrawing(!drawing) : Actions.perform(r.template.action)
     }
 
     private func flash(_ text: String) {
@@ -153,7 +183,7 @@ extension Controller {
     }
 }
 
-/// Appends a line to ~/Library/Logs/MacPad.log. Temporary diagnostics while permissions on macOS 27 are sorted out.
+/// Appends a line to ~/Library/Logs/MacPad.log.
 func diag(_ line: String) {
     let url = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Logs/MacPad.log")
     let data = Data("\(Date()) \(line)\n".utf8)

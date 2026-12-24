@@ -1,28 +1,25 @@
 import CoreGraphics
 
-enum ShapeAction { case missionControl, undo, openNotes }
-
 /// $1 Unistroke Recognizer (Wobbrock, Wilson and Li, 2007), trimmed to what MacPad needs.
 /// Draw a shape with one finger in the middle of the pad; the closest template wins if it scores well enough.
 enum Shapes {
     struct Template {
         let name: String
-        let action: ShapeAction
+        let action: ActionSpec
         let points: [CGPoint]
     }
 
-    static let templates: [Template] = [
-        Template(name: "Circle", action: .missionControl, points: normalize((0...32).map { CGPoint(x: cos(Double($0) / 32 * 2 * .pi), y: sin(Double($0) / 32 * 2 * .pi)) })),
-        Template(name: "Z", action: .undo, points: normalize([CGPoint(x: 0, y: 1), CGPoint(x: 1, y: 1), CGPoint(x: 0, y: 0), CGPoint(x: 1, y: 0)])),
-        Template(name: "Tick", action: .openNotes, points: normalize([CGPoint(x: 0, y: 0.5), CGPoint(x: 0.35, y: 0), CGPoint(x: 1, y: 1)])),
-    ]
+    /// One template per sample the user drew when teaching the gesture.
+    static func templates(_ gestures: [Gesture]) -> [Template] {
+        gestures.flatMap { g in g.samples.filter { $0.count >= 2 }.map { Template(name: g.name, action: g.action, points: normalize($0)) } }
+    }
 
     static let minScore = 0.8
     private static let count = 64
     private static let size = 250.0
 
-    static func recognize(_ stroke: [CGPoint]) -> (template: Template, score: Double)? {
-        guard stroke.count >= 4 else { return nil }
+    static func recognize(_ stroke: [CGPoint], templates: [Template]) -> (template: Template, score: Double)? {
+        guard stroke.count >= 4, !templates.isEmpty else { return nil }
         let pts = normalize(stroke)
         var best: (Template, Double)?
         for t in templates {

@@ -1,20 +1,23 @@
 import SwiftUI
 
 @Observable final class PadState {
+    var zones: [Zone] = []
     var finger: CGPoint?
     var activeZone: Int?
-    var levels: [Slider: Double] = [:]
+    var levels: [Dial: Double] = [:]
     var stroke: [CGPoint] = []
     var message: String?
+    var locked = false
 }
 
 struct PadView: View {
     var state: PadState
+    var opacity = Store.shared.config.opacity
 
     var body: some View {
         GeometryReader { g in
             ZStack {
-                ForEach(Array(Layout.zones.enumerated()), id: \.offset) { i, z in
+                ForEach(Array(state.zones.enumerated()), id: \.offset) { i, z in
                     ZoneView(zone: z, active: state.activeZone == i, levels: state.levels)
                         .frame(width: z.rect.width * g.size.width - 8, height: z.rect.height * g.size.height - 8)
                         .position(x: z.rect.midX * g.size.width, y: (1 - z.rect.midY) * g.size.height)
@@ -28,6 +31,10 @@ struct PadView: View {
                     Text(m).font(.title2.bold()).foregroundStyle(.white)
                         .position(x: g.size.width / 2, y: (1 - (1 - Layout.top) / 2) * g.size.height)
                 }
+                if state.locked {
+                    Image(systemName: "lock.fill").font(.caption).foregroundStyle(.white.opacity(0.7))
+                        .position(x: g.size.width - 10, y: 10)
+                }
                 if let f = state.finger {
                     Circle().fill(.white).frame(width: 18, height: 18).shadow(radius: 4)
                         .position(x: f.x * g.size.width, y: (1 - f.y) * g.size.height)
@@ -35,14 +42,14 @@ struct PadView: View {
             }
         }
         .padding(12)
-        .background(Color.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 24))   // readable on light and dark screens
+        .background(Color.black.opacity(opacity), in: RoundedRectangle(cornerRadius: 24))   // readable on light and dark screens
     }
 }
 
 struct ZoneView: View {
     let zone: Zone
     let active: Bool
-    let levels: [Slider: Double]
+    let levels: [Dial: Double]
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
@@ -61,7 +68,7 @@ struct ZoneView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if zone.kind == .pad {
-                Text("Draw ○ Mission Control · Z Undo · ✓ Notes").font(.caption2).opacity(0.6)
+                Text("Draw a shape here").font(.caption2).opacity(0.6)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).padding(.bottom, 6)
             } else {
                 VStack(spacing: 4) {
@@ -77,8 +84,10 @@ struct ZoneView: View {
 
 final class Overlay {
     private let panel: NSPanel
+    private let state: PadState
 
     init(state: PadState) {
+        self.state = state
         panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 380, height: 270),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.level = .screenSaver
@@ -87,12 +96,15 @@ final class Overlay {
         panel.hasShadow = true
         panel.ignoresMouseEvents = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.contentView = NSHostingView(rootView: PadView(state: state))
     }
 
     func show() {
+        let c = Store.shared.config
+        panel.contentView = NSHostingView(rootView: PadView(state: state, opacity: c.opacity))
+        panel.setContentSize(NSSize(width: 380 * c.scale, height: 270 * c.scale))
         if let f = NSScreen.main?.visibleFrame {
-            panel.setFrameOrigin(NSPoint(x: f.midX - panel.frame.width / 2, y: f.minY + 60))
+            let x = switch c.placement { case .left: f.minX + 40; case .center: f.midX - panel.frame.width / 2; case .right: f.maxX - panel.frame.width - 40 }
+            panel.setFrameOrigin(NSPoint(x: x, y: f.minY + 60))
         }
         panel.orderFrontRegardless()
     }

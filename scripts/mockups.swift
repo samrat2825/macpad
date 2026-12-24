@@ -40,19 +40,23 @@ func pad(_ state: PadState) -> some View {
 @main @MainActor struct Mockups {
     static func main() {
     // 1. Hero: finger on the volume slider.
+    let zones = Layout.zones(buttons: PadLayout().buttons.map(\.action))
     let hero = PadState()
+    hero.zones = zones
     hero.levels = [.brightness: 0.7, .volume: 0.55]
     hero.finger = CGPoint(x: 0.93, y: 0.43)
     hero.activeZone = 1
     png(Desk("Hold Right ⌘ and slide a finger on the right edge: volume") { pad(hero) }, "hero")
 
-    // 2. Shape: a circle drawn in the middle.
+    // 2. Shape: a Z drawn in the middle.
+    let zStroke = [CGPoint(x: 0.3, y: 0.62), CGPoint(x: 0.7, y: 0.62), CGPoint(x: 0.3, y: 0.18), CGPoint(x: 0.7, y: 0.18)]
     let shape = PadState()
+    shape.zones = zones
     shape.levels = [.brightness: 0.7, .volume: 0.55]
-    shape.stroke = (0...40).map { CGPoint(x: 0.5 + 0.22 * cos(Double($0) / 40 * 2 * .pi), y: 0.4 + 0.25 * sin(Double($0) / 40 * 2 * .pi)) }
-    shape.message = "Circle"
-    shape.activeZone = Layout.zones.count - 1
-    png(Desk("Draw a circle in the middle: Mission Control") { pad(shape) }, "shapes")
+    shape.stroke = zStroke
+    shape.message = "Z"
+    shape.activeZone = zones.count - 1
+    png(Desk("Draw a Z in the middle: Undo. Teach your own shapes in Settings") { pad(shape) }, "shapes")
 
     // 3. Screen drawing.
     let draw = DrawState()
@@ -62,6 +66,7 @@ func pad(_ state: PadState) -> some View {
 
     // 4. GIF frames: slide the volume up, then draw a circle.
     let anim = PadState()
+    anim.zones = zones
     anim.levels = [.brightness: 0.7, .volume: 0.2]
     var frames = 0
     func frame(_ caption: String) {
@@ -81,13 +86,15 @@ func pad(_ state: PadState) -> some View {
     anim.finger = nil; anim.activeZone = nil
     for _ in 0..<4 { frame("Slide on the right edge: volume") }
     for i in 0...30 {
-        let t = Double(i) / 30 * 2 * .pi
-        let p = CGPoint(x: 0.5 + 0.22 * cos(t), y: 0.4 + 0.25 * sin(t))
-        anim.stroke.append(p); anim.finger = p; anim.activeZone = Layout.zones.count - 1
-        frame("Draw a circle in the middle")
+        let t = Double(i) / 30
+        let seg = min(Int(t * 3), 2), f = t * 3 - Double(seg)
+        let a = zStroke[seg], b = zStroke[seg + 1]
+        let p = CGPoint(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f)
+        anim.stroke.append(p); anim.finger = p; anim.activeZone = zones.count - 1
+        frame("Draw a Z in the middle")
     }
-    anim.message = "Circle"; anim.finger = nil
-    for _ in 0..<8 { frame("Circle → Mission Control") }
+    anim.message = "Z"; anim.finger = nil
+    for _ in 0..<8 { frame("Z → Undo") }
     anim.stroke = []; anim.message = nil; anim.activeZone = nil
     for _ in 0..<6 { frame("Let go, and it's a trackpad again") }
     print("\(frames) gif frames")
