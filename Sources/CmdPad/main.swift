@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ note: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.image = NSImage(systemSymbolName: "rectangle.and.hand.point.up.left.filled", accessibilityDescription: "CmdPad")
+        if item.button?.image == nil { item.button?.title = "⌘▭" }
         let menu = NSMenu()
         menu.addItem(withTitle: "Hold ⌘ and touch the trackpad", action: nil, keyEquivalent: "")
         menu.addItem(.separator())
