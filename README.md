@@ -11,6 +11,18 @@ While the key is held (Right ⌘ by default; pick another under **Hold Key** in 
 
 Free, open source (MIT), no account, no tracking. Inspired by [ZincWolf Trackpad](https://zincwolf.app/).
 
+![MacPad demo: slide the volume, draw a circle](docs/demo.gif)
+
+## How to use it
+
+| | |
+|---|---|
+| ![The pad with a finger on the volume slider](docs/hero.png) | **Hold Right ⌘.** The pad appears. Slide a finger up or down the **left edge** for brightness and the **right edge** for volume. Tap **Previous**, **Play / Pause** or **Next** along the top. |
+| ![A circle drawn in the middle of the pad](docs/shapes.png) | **Draw a shape in the middle.** A circle opens Mission Control, a Z sends Undo, a tick opens Notes. The name flashes when it is recognized. Let go of the key and the trackpad is a trackpad again. |
+| ![Red lines drawn over a window with the drawing badge at the top](docs/screen-draw.png) | **Draw on Screen.** Tap **Draw** on the pad or pick it from the menu bar. Press and drag to draw anywhere, for pointing things out while sharing your screen. ⌫ clears, esc stops. |
+
+The pictures are rendered from the app's own views by `scripts/mockups.sh`.
+
 ## Draw on your screen
 
 Tap **Draw** on the pad, or pick **Draw on Screen** from the menu bar. A red pen takes over the trackpad: press and drag to draw anywhere on screen, for pointing things out while sharing your screen in a call. Moving without pressing still moves the pointer. **⌫** clears, **esc** stops. Share your whole screen, not a single window, so the drawing is captured.

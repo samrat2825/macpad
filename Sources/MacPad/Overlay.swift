@@ -66,7 +66,7 @@ struct ZoneView: View {
             } else {
                 VStack(spacing: 4) {
                     Image(systemName: zone.symbol).font(.system(size: 22))
-                    Text(zone.title).font(.caption2)
+                    Text(zone.title).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
