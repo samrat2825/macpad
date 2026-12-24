@@ -44,6 +44,12 @@ Open **Presenter Notes** from the menu bar or assign it to a custom button or ge
 
 **Sharing a display can show this window.** Share just your slide window or browser tab and check from a second device before revealing anything. Cover hides the contents manually. Reopening starts covered. MacPad cannot detect or prevent capture.
 
+## Mini Games
+
+Open **Mini Games** from the menu or assign it to a button or gesture. Release the hold key and unlock the pad to play with normal trackpad clicks. **Find Pairs** keeps a mismatch visible until your next pick. In **Lights**, each click flips a light and its horizontal and vertical neighbours. Turn all nine off to win.
+
+The same sharing warning applies here. Covering the panel resets the games.
+
 ## Install
 
 1. Download `MacPad-<version>.dmg` from [Releases](../../releases) and open it.

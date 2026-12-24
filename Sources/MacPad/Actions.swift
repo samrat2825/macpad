@@ -1,12 +1,14 @@
 import AppKit
 
 enum Actions {
+    private static let games = PadPanel()
     /// Runs a button or gesture action. `.screenDraw` is the Controller's and is ignored here.
     static func perform(_ a: ActionSpec) {
         switch a {
         case .playPause: mediaKey(16); case .next: mediaKey(17); case .previous: mediaKey(18)   // NX_KEYTYPE_PLAY, NEXT, PREVIOUS
         case .screenDraw: break
         case .presenterNotes: PadPanel.notes.toggle("Presenter Notes") { PresenterNotes() }
+        case .miniGames: games.toggle("Mini Games") { MiniGames() }
         case .undo: key(6, .maskCommand); case .redo: key(6, [.maskCommand, .maskShift])
         case .copy: key(8, .maskCommand); case .paste: key(9, .maskCommand); case .selectAll: key(0, .maskCommand)
         case .screenshot: key(21, [.maskCommand, .maskShift])       // ⇧⌘4
