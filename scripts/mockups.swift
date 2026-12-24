@@ -80,7 +80,7 @@ func pad(_ state: PadState) -> some View {
     for _ in 0..<6 { frame("Hold Right ⌘…") }
     for i in 0...20 {
         let y = 0.1 + 0.6 * Double(i) / 20
-        anim.finger = CGPoint(x: 0.93, y: y); anim.activeZone = 1; anim.levels[.volume] = Layout.sliderValue(at: anim.finger!, zone: 1)
+        anim.finger = CGPoint(x: 0.93, y: y); anim.activeZone = 1; anim.levels[.volume] = Layout.sliderValue(in: zones, at: anim.finger!, zone: 1)
         frame("Slide on the right edge: volume")
     }
     anim.finger = nil; anim.activeZone = nil
