@@ -30,6 +30,11 @@ final class Controller {
 
     private var swipeFrom: Double?           // two fingers on the button row: where they started
     private var swiped = false               // one page per swipe
+    private var mirrorTouched = false        // a finger is down on the mirror, lifting it closes it
+    private var gameTimer: Timer?
+    private var gameTouched = false          // a finger is already down, so it has had its jump
+    private var gameLocked = false           // the game locked the pad, so closing it unlocks
+    private var pointerFingers: Set<Int32> = []   // fingers clicking the pad itself, not using it as a trackpad pad
 
     private var padActive: Bool { keyHeld || locked }
 
@@ -38,8 +43,21 @@ final class Controller {
         Multitouch.onFrame = { [weak self] in self?.frame($0) }
         Multitouch.start()
         // A locked pad stays up, so it has to follow app switches and Settings edits itself.
-        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in self?.refreshZones() }
-        Store.shared.onChange = { [weak self] in self?.refreshZones() }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.closeGame()   // it takes the space bar: never leave it running behind another app
+            self?.refreshZones()
+        }
+        Store.shared.onChange = { [weak self] in
+            guard let self else { return }
+            refreshZones()
+            if tap != nil { onStatus?("Hold \(Store.shared.config.holdKey.title) and touch the trackpad") }
+        }
+        state.press = { [weak self] a in self?.run(a) }
+        state.closeMirror = { [weak self] in self?.closeMirror() }
+        state.jump = { [weak self] in self?.state.game?.jump() }
+        state.closeGame = { [weak self] in self?.closeGame() }
+        state.slide = { [weak self] s, v in self?.setLevel(s, v) }
+        state.turn = { [weak self] page in self?.state.page = page; self?.refreshZones() }
         AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary)
         installTap()
     }
@@ -73,10 +91,19 @@ final class Controller {
             return Unmanaged.passUnretained(event)
         }
         if type == .flagsChanged {
-            if let held = Store.shared.config.holdKey.isHeld(keyCode: event.getIntegerValueField(.keyboardEventKeycode), flags: event.flags) { setHeld(held) }
+            setHeld(Store.shared.config.holdKey.isHeld(event.flags))
             return Unmanaged.passUnretained(event)
         }
         if drawing, let r = handleDrawing(type, event) { return r }
+        if type == .keyDown, state.game != nil {
+            switch event.getIntegerValueField(.keyboardEventKeycode) {
+            case 49:   // space: taken here, so it neither types nor opens Spotlight
+                if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 { state.game?.jump() }
+                return nil
+            case 53: closeGame(); return nil   // esc
+            default: break
+            }
+        }
         if type == .keyDown {
             // Global shortcuts: ⌃⌥D draw on screen, ⌃⌥L lock the pad.
             let mods: CGEventFlags = [.maskControl, .maskAlternate]
@@ -132,7 +159,58 @@ final class Controller {
         state.zones = zones
     }
 
+    /// Runs what a button or shape stands for, wherever it came from.
+    private func run(_ action: ActionSpec) {
+        switch action {
+        case .screenDraw: setDrawing(!drawing)
+        case .mirror:
+            dropTouches()
+            mirrorTouched = false
+            state.mirror = true
+            state.camera.start()
+        case .miniGames: openGame()
+        case .screenshot:
+            // Out of the way first, or the pad is in the picture.
+            overlay.hide()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { Actions.perform(action) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in if self?.padActive == true { self?.overlay.show() } }
+        default: Actions.perform(action)
+        }
+    }
+
+    private func openGame() {
+        dropTouches()
+        gameTouched = true   // the finger that pressed the button does not also jump
+        state.game = Runner(best: UserDefaults.standard.integer(forKey: "runner.best"))
+        // Stays up after the hold key is let go, so both hands are free to play.
+        if !locked { gameLocked = true; setLocked(true) }
+        var last = Date()
+        let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+            let now = Date()
+            self?.state.game?.step(min(now.timeIntervalSince(last), 0.05))
+            last = now
+            if let best = self?.state.game?.best, best > UserDefaults.standard.integer(forKey: "runner.best") { UserDefaults.standard.set(best, forKey: "runner.best") }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        gameTimer = timer
+    }
+
+    private func closeGame() {
+        guard state.game != nil else { return }
+        gameTimer?.invalidate()
+        state.game = nil
+        if gameLocked { gameLocked = false; setLocked(false) }
+    }
+
+    private func closeMirror() {
+        mirrorTouched = false
+        state.mirror = false
+        state.camera.stop()
+    }
+
     private func hidePad() {
+        closeMirror()
+        closeGame()
         overlay.hide()
         dropTouches()
         swipeFrom = nil
@@ -169,17 +247,33 @@ final class Controller {
     }
 
     private func frame(_ touches: [Touch]) {
-        let down = touches.filter { $0.state == 3 || $0.state == 4 }   // makeTouch, touching
+        var down = touches.filter { $0.state == 3 || $0.state == 4 }   // makeTouch, touching
         fingersDown = !down.isEmpty
         guard padActive, !zones.isEmpty else { return }
-        if fingersDown { showTimer?.invalidate(); overlay.show() }
+        // Locked pad: a finger that lands while the pointer is on the pad is there to click it.
+        pointerFingers.formIntersection(down.map(\.id))
+        if down.count > 1 { pointerFingers.removeAll() }   // two fingers: a page swipe
+        else if let t = down.first, locked, !keyHeld, active[t.id] == nil, overlay.contains(NSEvent.mouseLocation) { pointerFingers.insert(t.id) }
+        down.removeAll { pointerFingers.contains($0.id) }
+        if !down.isEmpty { showTimer?.invalidate(); overlay.show() }
 
+        if state.game != nil {
+            // Holding the key, touching the trackpad jumps too.
+            if keyHeld && !down.isEmpty && !gameTouched { state.game?.jump() }
+            gameTouched = !down.isEmpty
+            return
+        }
+        if state.mirror {
+            // The zones are hidden. Holding the key, a tap closes the mirror; a locked pad is closed by clicking it.
+            if !down.isEmpty { mirrorTouched = keyHeld } else if mirrorTouched { closeMirror() }
+            return
+        }
         if swipe(down) { return }
 
         let ids = Set(down.map(\.id))
         for (id, zone) in active where !ids.contains(id) {
             active[id] = nil
-            if case .button(let a) = zones[zone].kind { a == .screenDraw ? setDrawing(!drawing) : Actions.perform(a) }
+            if case .button(let a) = zones[zone].kind { run(a) }
             if zones[zone].kind == .pad { finishStroke() }
         }
         if zonesStale && down.isEmpty { refreshZones() }
@@ -192,10 +286,14 @@ final class Controller {
             if zones[zone].kind == .pad { stroke.append(p); state.stroke = stroke }
             if case .slider(let s) = zones[zone].kind {
                 let v = Layout.sliderValue(in: zones, at: p, zone: zone)
-                if abs(v - (state.levels[s] ?? -1)) >= 0.02 { state.levels[s] = v; Actions.setLevel(s, v) }
+                setLevel(s, v)
             }
         }
         if down.isEmpty { state.finger = nil; state.activeZone = nil }
+    }
+
+    private func setLevel(_ s: Dial, _ v: Double) {
+        if abs(v - (state.levels[s] ?? -1)) >= 0.02 { state.levels[s] = v; Actions.setLevel(s, v) }
     }
 
     func setDrawing(_ on: Bool) {
@@ -241,7 +339,7 @@ final class Controller {
         diag("shape \(r.template.name) \(r.score)")
         guard r.score >= Shapes.minScore else { flash("?"); return }
         flash(r.template.name)
-        r.template.action == .screenDraw ? setDrawing(!drawing) : Actions.perform(r.template.action)
+        run(r.template.action)
     }
 
     private func flash(_ text: String) {

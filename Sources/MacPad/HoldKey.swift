@@ -1,9 +1,9 @@
 import CoreGraphics
 import Foundation
 
-/// The modifier you hold to turn the trackpad into the pad. Right ⌘ by default: nobody copies or pastes with it.
+/// A modifier that can be part of the hold combination.
 enum HoldKey: String, Codable, CaseIterable {
-    case rightCommand, leftCommand, rightOption, leftOption, leftControl, rightControl, leftShift, rightShift
+    case rightCommand, leftCommand, rightOption, leftOption, leftControl, rightControl, leftShift, rightShift, function
 
     var title: String {
         switch self {
@@ -11,30 +11,43 @@ enum HoldKey: String, Codable, CaseIterable {
         case .rightOption: "Right ⌥"; case .leftOption: "Left ⌥"
         case .leftControl: "Left ⌃"; case .rightControl: "Right ⌃"
         case .leftShift: "Left ⇧"; case .rightShift: "Right ⇧"
+        case .function: "fn"
         }
     }
 
-    /// Virtual key code reported by a flagsChanged event.
-    var keyCode: Int64 {
+    /// The bit in an event's flags that says this key, on this side of the keyboard, is down.
+    var bit: UInt64 {
         switch self {
-        case .leftCommand: 55; case .rightCommand: 54
-        case .leftOption: 58; case .rightOption: 61
-        case .leftControl: 59; case .rightControl: 62
-        case .leftShift: 56; case .rightShift: 60
+        case .leftControl: 0x1; case .leftShift: 0x2; case .rightShift: 0x4; case .leftCommand: 0x8
+        case .rightCommand: 0x10; case .leftOption: 0x20; case .rightOption: 0x40; case .rightControl: 0x2000
+        case .function: CGEventFlags.maskSecondaryFn.rawValue
         }
     }
 
-    var flag: CGEventFlags {
-        switch self {
-        case .leftCommand, .rightCommand: .maskCommand
-        case .leftOption, .rightOption: .maskAlternate
-        case .leftControl, .rightControl: .maskControl
-        case .leftShift, .rightShift: .maskShift
-        }
+    static func down(in flags: CGEventFlags) -> [HoldKey] { allCases.filter { flags.rawValue & $0.bit != 0 } }
+}
+
+/// The one to three keys held together to turn the trackpad into the pad. Right ⌘ by default: nobody copies or pastes with it.
+struct HoldCombo: Codable, Equatable {
+    static let standard = HoldCombo(keys: [.rightCommand])
+    static let limit = 3
+    var keys: [HoldKey]
+
+    var title: String { keys.map(\.title).joined(separator: " + ") }
+
+    func isHeld(_ flags: CGEventFlags) -> Bool { keys.allSatisfy { flags.rawValue & $0.bit != 0 } }
+
+    init(keys: [HoldKey]) { self.keys = keys }
+
+    // One key is written as a plain name, which is what versions up to 0.8 saved and can still read.
+    init(from decoder: Decoder) throws {
+        let value = try decoder.singleValueContainer()
+        let saved = try (try? [value.decode(HoldKey.self)]) ?? value.decode([HoldKey].self)
+        keys = saved.isEmpty ? HoldCombo.standard.keys : saved
     }
 
-    /// Is this key down after the given flagsChanged event? nil when another key changed.
-    func isHeld(keyCode: Int64, flags: CGEventFlags) -> Bool? {
-        keyCode == self.keyCode ? flags.contains(flag) : nil
+    func encode(to encoder: Encoder) throws {
+        var value = encoder.singleValueContainer()
+        if keys.count == 1 { try value.encode(keys[0]) } else { try value.encode(keys) }
     }
 }

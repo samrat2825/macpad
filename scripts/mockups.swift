@@ -56,7 +56,7 @@ func pad(_ state: PadState) -> some View {
     shape.stroke = zStroke
     shape.message = "Z"
     shape.activeZone = zones.count - 1
-    png(Desk("Draw a Z in the middle: Undo. Teach your own shapes in Settings") { pad(shape) }, "shapes")
+    png(Desk("Draw a shape in the middle. Teach your own in Settings") { pad(shape) }, "shapes")
 
     // 3. Screen drawing.
     let draw = DrawState()
@@ -91,10 +91,10 @@ func pad(_ state: PadState) -> some View {
         let a = zStroke[seg], b = zStroke[seg + 1]
         let p = CGPoint(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f)
         anim.stroke.append(p); anim.finger = p; anim.activeZone = zones.count - 1
-        frame("Draw a Z in the middle")
+        frame("Draw a shape in the middle")
     }
     anim.message = "Z"; anim.finger = nil
-    for _ in 0..<8 { frame("Z → Undo") }
+    for _ in 0..<8 { frame("Z recognized") }
     anim.stroke = []; anim.message = nil; anim.activeZone = nil
     for _ in 0..<6 { frame("Let go, and it's a trackpad again") }
     print("\(frames) gif frames")

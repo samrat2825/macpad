@@ -3,12 +3,12 @@ import Observation
 
 /// Everything the user can change. Saved as JSON in ~/Library/Application Support/MacPad/config.json.
 struct Config: Codable {
-    var holdKey: HoldKey = .rightCommand
+    var holdKey = HoldCombo.standard
     var scale: Double = 1          // pad size, 0.6...1.6
     var opacity: Double = 0.6      // pad background
     var placement: Placement = .center
     var layouts: [PadLayout] = [PadLayout()]
-    var gestures: [Gesture] = [Gesture.z, Gesture.s]
+    var gestures: [Gesture] = [Gesture.s]
     var addedShutDown: Bool?   // S was offered to configs saved before it existed; deleting it must stick
     var snippets: [Snippet] = []
 
@@ -78,7 +78,7 @@ struct Gesture: Codable, Identifiable {
 }
 
 enum ActionSpec: Codable, Hashable {
-    case playPause, next, previous, screenDraw, presenterNotes, miniGames
+    case playPause, next, previous, screenDraw, presenterNotes, miniGames, mirror
     case undo, redo, copy, paste, selectAll, screenshot, spotlight, newTab, closeTab, lockScreen, missionControl
     case snippet(UUID)
     case shutDown
@@ -89,7 +89,8 @@ enum ActionSpec: Codable, Hashable {
         switch self {
         case .playPause: "Play / Pause"; case .next: "Next"; case .previous: "Previous"; case .screenDraw: "Draw"
         case .presenterNotes: "Presenter Notes"
-        case .miniGames: "Mini Games"
+        case .miniGames: "Bolt Run"
+        case .mirror: "Mirror"
         case .undo: "Undo"; case .redo: "Redo"; case .copy: "Copy"; case .paste: "Paste"; case .selectAll: "Select All"
         case .screenshot: "Screenshot"; case .spotlight: "Spotlight"; case .newTab: "New Tab"; case .closeTab: "Close Tab"
         case .lockScreen: "Lock Screen"; case .missionControl: "Mission Control"; case .shutDown: "Shut Down"
@@ -108,6 +109,7 @@ enum ActionSpec: Codable, Hashable {
         case .playPause: "playpause.fill"; case .next: "forward.fill"; case .previous: "backward.fill"; case .screenDraw: "pencil.tip.crop.circle"
         case .presenterNotes: "note.text"
         case .miniGames: "gamecontroller"
+        case .mirror: "person.crop.square"
         case .undo: "arrow.uturn.backward"; case .redo: "arrow.uturn.forward"; case .copy: "doc.on.doc"; case .paste: "doc.on.clipboard"
         case .selectAll: "selection.pin.in.out"; case .screenshot: "camera.viewfinder"; case .spotlight: "magnifyingglass"
         case .newTab: "plus.rectangle"; case .closeTab: "xmark.rectangle"; case .lockScreen: "lock.fill"; case .missionControl: "rectangle.3.group"; case .shutDown: "power"
@@ -118,7 +120,7 @@ enum ActionSpec: Codable, Hashable {
 
     /// Every action a button or gesture can be given, snippets and running apps included.
     static func palette() -> [ActionSpec] {
-        let fixed: [ActionSpec] = [.playPause, .next, .previous, .screenDraw, .presenterNotes, .miniGames, .undo, .redo, .copy, .paste, .selectAll, .screenshot, .spotlight, .newTab, .closeTab, .lockScreen, .missionControl, .shutDown]
+        let fixed: [ActionSpec] = [.playPause, .next, .previous, .screenDraw, .presenterNotes, .miniGames, .mirror, .undo, .redo, .copy, .paste, .selectAll, .screenshot, .spotlight, .newTab, .closeTab, .lockScreen, .missionControl, .shutDown]
         let snippets = Store.shared.config.snippets.map { ActionSpec.snippet($0.id) }
         let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }.compactMap(\.bundleIdentifier).sorted().map { ActionSpec.openApp($0) }
         let folders = (Store.shared.draft ?? Store.shared.config.layouts).flatMap(\.buttons).map(\.action)
@@ -147,6 +149,8 @@ enum ActionSpec: Codable, Hashable {
             config.addedShutDown = true
         }
         config.layouts.resetDefault()
+        // Z → Undo used to be built in. Only that exact one goes: a Z the user taught has its own strokes.
+        config.gestures.removeAll { $0.action == .undo && $0.samples == Gesture.z.samples }
     }
 
     private func save() {

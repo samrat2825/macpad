@@ -13,6 +13,8 @@
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
+	<key>NSCameraUsageDescription</key>
+	<string>MacPad shows your camera on the pad when you open Mirror. Nothing is recorded or sent.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>MacPad asks macOS to show the Shut Down dialog.</string>
 </dict>
