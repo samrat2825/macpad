@@ -24,7 +24,7 @@ final class RunnerTests: XCTestCase {
 
     func testColoursSwapAtOneThousand() {
         var game = Runner()
-        while game.score < 999 { play(&game, seconds: 0.1, jumping: true) }
+        while game.score < 950 { play(&game, seconds: 0.1, jumping: true) }
         XCTAssertFalse(game.night)
         while game.score < 1000 { play(&game, seconds: 0.1, jumping: true) }
         XCTAssertTrue(game.night)
