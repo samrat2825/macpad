@@ -38,6 +38,18 @@ Settings are saved in `~/Library/Application Support/MacPad/config.json`.
 
 Tap **Draw** on the pad, press **⌃⌥D**, or pick **Draw on Screen** from the menu bar. A red pen takes over the trackpad: press and drag to draw anywhere on screen, for pointing things out while sharing your screen in a call. Moving without pressing still moves the pointer. **⌫** clears, **esc** stops. Share your whole screen, not a single window, so the drawing is captured.
 
+## Presenter Notes
+
+Open **Presenter Notes** from the menu bar or assign it to a custom button or gesture in Settings. Release the hold key and unlock the pad before interacting with the panel. Choose **Reveal → Edit**, write your cues and put `---` on its own line between cards. Choose **Done** to read. Scroll long cards, change the text size or use Previous and Next. The app saves plain text in local preferences. Avoid storing secrets.
+
+**Sharing a display can show this window.** Share just your slide window or browser tab and check from a second device before revealing anything. Cover hides the contents manually. Reopening starts covered. MacPad cannot detect or prevent capture.
+
+## Mini Games
+
+Open **Mini Games** from the menu or assign it to a button or gesture. Release the hold key and unlock the pad to play with normal trackpad clicks. **Find Pairs** keeps a mismatch visible until your next pick. In **Lights**, each click flips a light and its horizontal and vertical neighbours. Turn all nine off to win.
+
+The same sharing warning applies here. Covering the panel resets the games.
+
 ## Install
 
 1. Download `MacPad-<version>.dmg` from [Releases](../../releases) and open it.
