@@ -57,16 +57,34 @@ struct MirrorView: View {
 
     var body: some View {
         ZStack {
-            Color.black
+            Color(nsColor: .windowBackgroundColor)
             if let frame = camera.frame {
                 Color.clear.overlay(Image(decorative: frame, scale: 1).resizable().scaledToFill().scaleEffect(x: -1))   // as in a mirror
                     .clipped()
             } else {
-                Text(camera.problem ?? "Starting camera…").font(.callout).multilineTextAlignment(.center).padding()
+                VStack(spacing: 10) {
+                    if camera.problem == nil {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Image(systemName: "camera").font(.title2)
+                    }
+                    Text(camera.problem ?? "Starting camera…")
+                        .font(.callout).multilineTextAlignment(.center)
+                }
+                .foregroundStyle(.secondary)
+                .padding(24)
             }
         }
-        .foregroundStyle(.white)
-        .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
+        .overlay(alignment: .bottom) {
+            Label("Tap to close", systemImage: "xmark.circle")
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(.regularMaterial, in: Capsule())
+                .padding(10)
+                .allowsHitTesting(false)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: PadAppearance.radius, style: .continuous))
         .contentShape(Rectangle())
     }
 }

@@ -153,17 +153,17 @@ struct RunnerView: View {
                 }
             }
 
-            func label(_ s: String, size: Double, at p: CGPoint, anchor: UnitPoint = .center) {
-                c.draw(Text(s).font(.system(size: size, weight: .bold, design: .monospaced)).foregroundColor(ink), at: p, anchor: anchor)
+            func label(_ s: String, size: Double, at p: CGPoint, anchor: UnitPoint = .center, design: Font.Design = .rounded) {
+                c.draw(Text(s).font(.system(size: size, weight: .semibold, design: design)).foregroundColor(ink), at: p, anchor: anchor)
             }
             // Every hundred the score blinks and says so.
             let milestone = game.score >= 100 && game.score % 100 < 15 && !game.over
             if !milestone || game.score % 6 < 3 {
-                label(String(format: "HI %05d  %05d", max(game.best, game.score), game.score), size: 3.4 * u, at: CGPoint(x: size.width - 4 * u, y: 6 * u), anchor: .trailing)
+                label(String(format: "HI %05d  %05d", max(game.best, game.score), game.score), size: 3.4 * u, at: CGPoint(x: size.width - 4 * u, y: 6 * u), anchor: .trailing, design: .monospaced)
             }
             if milestone { label("★ \(game.score / 100 * 100)", size: 3 * u, at: CGPoint(x: size.width - 4 * u, y: 11 * u), anchor: .trailing) }
             if game.over {
-                label("GAME OVER", size: 6 * u, at: CGPoint(x: size.width / 2, y: size.height * 0.32))
+                label("Game Over", size: 6 * u, at: CGPoint(x: size.width / 2, y: size.height * 0.32))
                 label("Space to run again", size: 3.2 * u, at: CGPoint(x: size.width / 2, y: size.height * 0.44))
             } else if game.score < 20 {
                 label("Space to jump · Esc to close", size: 3.2 * u, at: CGPoint(x: size.width / 2, y: size.height * 0.3))
