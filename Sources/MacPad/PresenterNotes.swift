@@ -34,24 +34,39 @@ private struct CoveredPanel<Content: View>: View {
     @State private var revealed = false
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 14) {
             if revealed {
-                HStack {
-                    Text("Visible in full-screen shares").font(.caption)
+                HStack(spacing: 8) {
+                    Image(systemName: "rectangle.on.rectangle")
+                        .foregroundStyle(.secondary)
+                    Text("Visible in full-screen shares")
+                        .font(.caption).foregroundStyle(.secondary)
                     Spacer()
                     Button("Cover") { revealed = false }
+                        .buttonStyle(.bordered)
                 }
+                .padding(10)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 content
             } else {
-                Image(systemName: "rectangle.on.rectangle").font(.largeTitle)
-                Text("Check what you’re sharing").font(.headline)
+                Spacer(minLength: 0)
+                Image(systemName: "rectangle.on.rectangle")
+                    .font(.system(size: 30, weight: .regular))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 64, height: 64)
+                    .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                Text("Check what you’re sharing").font(.title2.weight(.semibold))
                 Text("Share only your slides or browser tab. Anyone viewing this display may see this panel.")
+                    .font(.callout).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                 Button("Reveal") { revealed = true }
+                    .buttonStyle(.borderedProminent)
+                Spacer(minLength: 0)
             }
         }
-        .padding()
+        .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 }
 
@@ -75,17 +90,29 @@ struct PresenterNotes: View {
     var body: some View {
         if editing {
             Text("Put --- on its own line between cards. Edits save locally.")
-                .font(.caption)
+                .font(.caption).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
             TextEditor(text: $text).font(.body)
-            Button("Done") {
-                index = min(index, CueCards.pages(text).count - 1)
-                editing = false
+                .scrollContentBackground(.hidden)
+                .padding(10)
+                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(.separator).allowsHitTesting(false)
+                }
+            HStack {
+                Spacer()
+                Button("Done") {
+                    index = min(index, CueCards.pages(text).count - 1)
+                    editing = false
+                }
+                .buttonStyle(.borderedProminent)
             }
         } else {
             let cards = CueCards.pages(text)
             let page = min(index, cards.count - 1)
             HStack {
-                Button("Edit") { editing = true }
+                Button { editing = true } label: { Label("Edit", systemImage: "square.and.pencil") }
                 Spacer()
                 Stepper("Size \(Int(size))", value: $size, in: 14...44, step: 2)
             }
@@ -94,13 +121,19 @@ struct PresenterNotes: View {
                     .font(.system(size: CGFloat(size)))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
+                    .padding(14)
+            }
+            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(.separator).allowsHitTesting(false)
             }
             .id(page)
             .frame(maxHeight: .infinity)
             HStack {
                 Button("Previous") { index = page - 1 }.disabled(page == 0)
                 Spacer()
-                Text("\(page + 1) / \(cards.count)").monospacedDigit()
+                Text("\(page + 1) / \(cards.count)").font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 Spacer()
                 Button("Next") { index = page + 1 }.disabled(page == cards.count - 1)
             }

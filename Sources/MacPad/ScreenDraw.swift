@@ -19,9 +19,13 @@ struct DrawView: View {
                 }
                 .stroke(Color(red: 1, green: 0.25, blue: 0.2), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
             }
-            Text("Drawing · press and drag · ⌫ clear · esc stop")
-                .font(.caption).foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 6)
-                .background(Color.black.opacity(0.6), in: Capsule()).padding(.top, 40)
+            Label("Drawing · press and drag · ⌫ clear · esc stop", systemImage: "pencil.tip")
+                .font(.caption.weight(.medium)).foregroundStyle(.primary)
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .background(.regularMaterial, in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.8))
+                .shadow(color: .black.opacity(0.15), radius: 8, y: 3)
+                .padding(.top, 40)
         }
         .ignoresSafeArea()
     }

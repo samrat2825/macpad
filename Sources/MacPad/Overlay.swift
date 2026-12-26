@@ -24,7 +24,33 @@ import SwiftUI
     @ObservationIgnored var closeGame: () -> Void = {}
 }
 
+/// Shared visual treatment for the floating pad and its auxiliary views.
+enum PadAppearance {
+    static let radius: CGFloat = 28
+    static let tileRadius: CGFloat = 16
+}
+
+struct PadMaterial: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    let opacity: Double
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: PadAppearance.radius, style: .continuous)
+        ZStack {
+            if reduceTransparency {
+                shape.fill(Color(nsColor: .windowBackgroundColor))
+            } else {
+                shape.fill(.regularMaterial)
+                shape.fill(Color(nsColor: .windowBackgroundColor).opacity(0.16))
+            }
+        }
+        .opacity(reduceTransparency ? 1 : opacity)
+        .allowsHitTesting(false)
+    }
+}
+
 struct PadView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var state: PadState
 
     var body: some View {
@@ -48,48 +74,66 @@ struct PadView: View {
                     let pts = state.stroke.map { CGPoint(x: $0.x * g.size.width, y: (1 - $0.y) * g.size.height) }
                     if let first = pts.first { path.move(to: first); pts.dropFirst().forEach { path.addLine(to: $0) } }
                 }
-                .stroke(Color.yellow, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
+                .allowsHitTesting(false)
                 if let m = state.message {
-                    Text(m).font(.title2.bold()).foregroundStyle(.white)
+                    Text(m).font(.headline).foregroundStyle(.primary)
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(.regularMaterial, in: Capsule())
+                        .allowsHitTesting(false)
                         .position(x: g.size.width / 2, y: (1 - (1 - Layout.top) / 2) * g.size.height)
                 }
                 if state.pages > 1 {
                     HStack(spacing: 0) {
                         ForEach(0..<state.pages, id: \.self) { i in
-                            Circle().fill(.white.opacity(i == state.page ? 1 : 0.35)).frame(width: 6, height: 6)
+                            Circle().fill(Color.primary.opacity(i == state.page ? 0.85 : 0.25)).frame(width: 6, height: 6)
                                 .padding(4).contentShape(Rectangle()).onTapGesture { state.turn(i) }
+                                .accessibilityLabel("Page \(i + 1) of \(state.pages)")
                         }
                     }
                     .position(x: g.size.width / 2, y: Layout.top * g.size.height + 2)
                 }
                 if state.locked {
-                    Image(systemName: "lock.fill").font(.caption).foregroundStyle(.white.opacity(0.7))
+                    Image(systemName: "lock.fill").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                        .allowsHitTesting(false)
                         .position(x: g.size.width - 10, y: 10)
                 }
                 if let f = state.finger {
-                    Circle().fill(.white).frame(width: 18, height: 18).shadow(radius: 4)
+                    Circle().fill(Color.accentColor).frame(width: 16, height: 16)
+                        .overlay(Circle().strokeBorder(.white.opacity(0.9), lineWidth: 1.5))
+                        .shadow(color: .black.opacity(0.22), radius: 3, y: 1)
+                        .allowsHitTesting(false)
                         .position(x: f.x * g.size.width, y: (1 - f.y) * g.size.height)
                 }
             }
         }
         .padding(12)
-        .background(Color.black.opacity(Store.shared.config.opacity), in: RoundedRectangle(cornerRadius: 34, style: .continuous))   // readable on light and dark screens
+        .background { PadMaterial(opacity: Store.shared.config.opacity) }
         .overlay { if state.mirror { MirrorView(camera: state.camera).onTapGesture { state.closeMirror() } } }
         .overlay {
             if let game = state.game {
                 RunnerView(game: game)
-                    .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: PadAppearance.radius, style: .continuous))
                     .onTapGesture { state.jump() }
                     .overlay(alignment: .topLeading) {
-                        Button { state.closeGame() } label: { Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(game.night ? .white : .black) }
+                        Button { state.closeGame() } label: {
+                            Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(game.night ? Color.white : Color.black)
+                                .frame(width: 26, height: 26)
+                                .background((game.night ? Color.white : Color.black).opacity(0.10), in: Circle())
+                        }
                             .buttonStyle(.plain).padding(10).accessibilityLabel("Close game")
                     }
             }
         }
-        .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(.white.opacity(0.8), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
+        .overlay {
+            RoundedRectangle(cornerRadius: PadAppearance.radius, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.8)
+                .allowsHitTesting(false)
+        }
         // A full turn each way, so nothing ends up back to front.
         .rotation3DEffect(.degrees(state.mirror || state.game != nil ? 360 : 0), axis: (x: 0, y: 1, z: 0))
-        .animation(.easeInOut(duration: 0.6), value: state.mirror || state.game != nil)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: state.mirror || state.game != nil)
     }
 }
 
@@ -99,33 +143,47 @@ struct ZoneView: View {
     let levels: [Dial: Double]
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            RoundedRectangle(cornerRadius: 18, style: .continuous).fill(active ? Color.accentColor.opacity(0.45) : Color.white.opacity(zone.kind == .pad ? 0.08 : 0.18))
+        let tile = RoundedRectangle(cornerRadius: PadAppearance.tileRadius, style: .continuous)
+        ZStack {
+            tile.fill(Color.primary.opacity(zone.kind == .pad ? 0.05 : 0.08))
+            if active { tile.fill(Color.accentColor.opacity(0.17)) }
+
             if case .slider(let s) = zone.kind {
                 let level = levels[s] ?? 0
                 GeometryReader { g in
-                    RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.accentColor.opacity(0.6))
+                    Rectangle().fill(Color.accentColor.opacity(active ? 0.40 : 0.27))
                         .frame(width: zone.isVertical ? g.size.width : g.size.width * level,
                                height: zone.isVertical ? g.size.height * level : g.size.height)
-                        .frame(maxHeight: .infinity, alignment: .bottom)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                 }
+                .clipShape(tile)
                 VStack(spacing: 6) {
-                    Image(systemName: zone.symbol).font(.system(size: 20))
-                    Text("\(Int(level * 100))%").font(.caption2)
+                    Image(systemName: zone.symbol).font(.system(size: 20, weight: .medium))
+                    Text("\(Int(level * 100))%").font(.caption2.weight(.medium)).monospacedDigit()
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityLabel("\(zone.title), \(Int(level * 100)) percent")
             } else if zone.kind == .pad {
-                Text("Draw a shape here").font(.caption2).opacity(0.6)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom).padding(.bottom, 6)
+                VStack(spacing: 5) {
+                    Image(systemName: "scribble").font(.system(size: 22, weight: .light))
+                    Text("Draw a shape here").font(.caption2)
+                }
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 VStack(spacing: 4) {
-                    Image(systemName: zone.symbol).font(.system(size: 22))
-                    Text(zone.title).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
+                    Image(systemName: zone.symbol).font(.system(size: 19, weight: .medium))
+                    Text(zone.title).font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.65)
                 }
+                .padding(.horizontal, 3)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(.primary)
+        .overlay {
+            tile.strokeBorder(active ? Color.accentColor.opacity(0.65) : Color.primary.opacity(0.08), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
     }
 }
 

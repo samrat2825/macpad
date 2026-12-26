@@ -13,14 +13,17 @@ struct SettingsView: View {
             GesturesTab(store: store, controller: controller).tabItem { Label("Gestures", systemImage: "scribble") }
             SnippetsTab(store: store).tabItem { Label("Snippets", systemImage: "text.quote") }
         }
-        .frame(width: 560, height: 500)
-        .padding()
+        .frame(width: 600, height: 540)
+        .padding(16)
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 
     private var padTab: some View {
         Form {
             Section {
                 HoldKeyRow(key: $store.config.holdKey)
+            } header: {
+                Text("Activation")
             } footer: {
                 Text("Hold it to show the pad. Double-tap to lock the pad on, double-tap again to release. A locked pad can be clicked and dragged with the pointer.")
                     .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
@@ -29,11 +32,11 @@ struct SettingsView: View {
                 Picker("Placement", selection: $store.config.placement) { ForEach(Config.Placement.allCases, id: \.self) { Text($0.rawValue.capitalized) } }.pickerStyle(.segmented)
                 LabeledContent("Size") {
                     Slider(value: $store.config.scale, in: 0.6...1.6).accessibilityLabel("Size")
-                    Text("\(Int((store.config.scale * 100).rounded()))%").monospacedDigit().frame(width: 44, alignment: .trailing)
+                    Text("\(Int((store.config.scale * 100).rounded()))%").foregroundStyle(.secondary).monospacedDigit().frame(width: 44, alignment: .trailing)
                 }
                 LabeledContent("Opacity") {
                     Slider(value: $store.config.opacity, in: 0.2...1).accessibilityLabel("Opacity")
-                    Text("\(Int((store.config.opacity * 100).rounded()))%").monospacedDigit().frame(width: 44, alignment: .trailing)
+                    Text("\(Int((store.config.opacity * 100).rounded()))%").foregroundStyle(.secondary).monospacedDigit().frame(width: 44, alignment: .trailing)
                 }
             }
         }
@@ -53,7 +56,8 @@ struct HoldKeyRow: View {
         LabeledContent("Hold keys") {
             Text(monitor == nil ? key.title : pressed.isEmpty ? "Waiting…" : HoldCombo(keys: pressed).title)
                 .font(.body.weight(.semibold)).padding(.horizontal, 10).padding(.vertical, 3)
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Color.primary.opacity(0.10)))
             Button(monitor == nil ? "Change…" : "Cancel") { monitor == nil ? record() : stop() }
             if key != .standard { Button("Reset to Right ⌘") { key = .standard; stop() } }
         }
@@ -130,12 +134,13 @@ struct ButtonsTab: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
+            SettingsHeading("Button layouts", symbol: "square.grid.2x2")
             HStack {
                 Picker("Layout", selection: $layoutId) {
                     ForEach(layouts.wrappedValue) { Text($0.title.isEmpty ? "Untitled" : $0.title).tag($0.id) }
                 }
-                Button("New layout") { newLayout() }
+                Button { newLayout() } label: { Label("New layout", systemImage: "plus") }
                 if !layout.isDefault {
                     Button("Remove layout", role: .destructive) { layouts.wrappedValue.remove(at: index); layoutId = store.config.defaultLayout.id }
                 }
@@ -151,6 +156,8 @@ struct ButtonsTab: View {
                         if let app = layout.app, !runningApps.contains(where: { $0.bundleIdentifier == app }) { Text(layout.appName ?? app).tag(app) }
                     }
                 }
+                .padding(10)
+                .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             Text(layout.isDefault ? "Default is fixed. Click New layout to make your own."
                  : "Up to 8 buttons, 4 to a page: swipe the top row with two fingers for more.").font(.caption).foregroundStyle(.secondary)
@@ -171,15 +178,15 @@ struct ButtonsTab: View {
             .id(layoutId)   // layouts copied from Default share button ids: without this, rows stay bound to the previous layout
             HStack {
                 Group {
-                    Button("Add button") { layouts.wrappedValue[index].buttons.append(PadButton(.copy)) }
-                    Button("Add folder…") { addFolder() }
+                    Button { layouts.wrappedValue[index].buttons.append(PadButton(.copy)) } label: { Label("Add button", systemImage: "plus") }
+                    Button { addFolder() } label: { Label("Add folder…", systemImage: "folder.badge.plus") }
                 }
                 .disabled(layout.isDefault || layout.buttons.count >= 8)
                 Spacer()
                 Button("Discard") { store.draft = nil; if !store.config.layouts.contains(where: { $0.id == layoutId }) { layoutId = store.config.defaultLayout.id } }
                     .disabled(store.draft == nil)
                 Button("Save") { if let d = store.draft { store.config.layouts = d; store.draft = nil } }
-                    .keyboardShortcut("s").disabled(store.draft == nil)
+                    .buttonStyle(.borderedProminent).keyboardShortcut("s").disabled(store.draft == nil)
             }
         }
         .onAppear { store.editing = layoutId }
@@ -252,7 +259,8 @@ struct GesturesTab: View {
     @State private var action: ActionSpec = .undo
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
+            SettingsHeading("Recognized gestures", symbol: "scribble")
             List {
                 ForEach($store.config.gestures) { $g in
                     HStack {
@@ -269,8 +277,15 @@ struct GesturesTab: View {
             .card()
             if let samples = controller.state.recording {
                 if samples.count < 3 {
-                    Text("Hold the key and draw your shape in the middle of the pad. \(samples.count)/3 done.").font(.callout)
-                    Button("Cancel") { stopTeaching() }
+                    HStack {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Hold the key and draw your shape in the middle of the pad. \(samples.count)/3 done.").font(.callout)
+                            ProgressView(value: Double(samples.count), total: 3)
+                        }
+                        Button("Cancel") { stopTeaching() }
+                    }
+                    .padding(10)
+                    .background(Color.accentColor.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 } else {
                     HStack {
                         TextField("Name", text: $name).frame(width: 120)
@@ -279,11 +294,15 @@ struct GesturesTab: View {
                             store.config.gestures.append(Gesture(name: name.isEmpty ? "Shape" : name, action: action, samples: samples))
                             stopTeaching()
                         }
+                        .buttonStyle(.borderedProminent)
                         Button("Cancel") { stopTeaching() }
                     }
                 }
             } else {
-                Button("Teach a new shape") { controller.state.recording = []; controller.state.message = "Draw it 1/3" }
+                Button {
+                    controller.state.recording = []; controller.state.message = "Draw it 1/3"
+                } label: { Label("Teach a new shape", systemImage: "plus") }
+                .buttonStyle(.borderedProminent)
             }
         }
     }
@@ -304,7 +323,8 @@ struct SnippetsTab: View {
     private var complete: Bool { [title, text].allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
+            SettingsHeading("Text snippets", symbol: "text.quote")
             Text("Text a button types for you. Give a button the snippet under Buttons.").font(.caption).foregroundStyle(.secondary)
             List {
                 ForEach(store.config.snippets) { s in
@@ -323,10 +343,15 @@ struct SnippetsTab: View {
             }
             .card()
             .overlay { if store.config.snippets.isEmpty { Text("No snippets yet").foregroundStyle(.secondary) } }
-            TextField("Name", text: $title)
-            TextField("Text to type", text: $text, axis: .vertical).lineLimit(2...4)
+            VStack(alignment: .leading, spacing: 8) {
+                TextField("Name", text: $title)
+                TextField("Text to type", text: $text, axis: .vertical).lineLimit(2...4)
+            }
+            .padding(10)
+            .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             HStack {
-                Button(editing == nil ? "Add snippet" : "Save snippet") { save() }.disabled(!complete)
+                Button(editing == nil ? "Add snippet" : "Save snippet") { save() }
+                    .buttonStyle(.borderedProminent).disabled(!complete)
                 if editing != nil { Button("Cancel") { clear() } }
                 if !complete { Text("A snippet needs a name and text.").font(.caption).foregroundStyle(.secondary) }
             }
@@ -346,12 +371,31 @@ struct SnippetsTab: View {
     private func clear() { title = ""; text = ""; editing = nil }
 }
 
+private struct SettingsHeading: View {
+    let title: String
+    let symbol: String
+
+    init(_ title: String, symbol: String) {
+        self.title = title
+        self.symbol = symbol
+    }
+
+    var body: some View {
+        Label(title, systemImage: symbol)
+            .font(.title3.weight(.semibold))
+            .padding(.bottom, 2)
+    }
+}
+
 extension View {
     /// The rounded, outlined box every list in Settings sits in.
     func card() -> some View {
-        listStyle(.inset(alternatesRowBackgrounds: true))
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.separator))
+        listStyle(.inset(alternatesRowBackgrounds: false))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.separator)
+                    .allowsHitTesting(false)
+            }
     }
 }
 
